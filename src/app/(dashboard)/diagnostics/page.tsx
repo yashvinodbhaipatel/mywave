@@ -26,6 +26,7 @@ import type {
 } from "@/lib/webrtc/gateway-adapter";
 import {
   connectAndRegisterSipUa,
+  disconnectAndUnregisterSipUa,
   inspectMicrophonePermissionState,
   inspectWebRtcMediaCapabilities,
   probeBrowserIceCandidates,
@@ -244,8 +245,11 @@ export default function DiagnosticsPage() {
         timeoutMs: 9000,
       });
 
-      await registerer.unregister().catch(() => {});
-      await userAgent.stop().catch(() => {});
+      await disconnectAndUnregisterSipUa({
+        userAgent,
+        registerer,
+        extraHeaders: json.session.registerExtraHeaders ?? json.session.extraHeaders,
+      });
 
       setProbe({
         secureContext: mediaCaps.secureContext,

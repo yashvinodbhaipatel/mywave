@@ -1,4 +1,4 @@
-import type { Invitation, Registerer, Session, UserAgent } from "sip.js";
+import type { Invitation, Inviter, Registerer, Session, URI, UserAgent } from "sip.js";
 import type { WebRtcProvisionedSession } from "./gateway-adapter";
 
 export type TransportStatus = "disconnected" | "connecting" | "connected" | "error";
@@ -180,6 +180,7 @@ export async function toggleSipSessionHold(params: {
   session: Session;
   hold: boolean;
   keepMuted?: boolean;
+  extraHeaders?: string[];
 }): Promise<void> {
   const { SessionState, Web } = await import("sip.js");
   if (params.session.state !== SessionState.Established) {
@@ -190,6 +191,9 @@ export async function toggleSipSessionHold(params: {
   params.session.sessionDescriptionHandlerModifiersReInvite = modifiers;
   await params.session.invite({
     sessionDescriptionHandlerModifiers: modifiers,
+    ...(params.extraHeaders && params.extraHeaders.length > 0
+      ? { requestOptions: { extraHeaders: params.extraHeaders } }
+      : {}),
   });
 
   const sdh = params.session.sessionDescriptionHandler as
@@ -198,6 +202,67 @@ export async function toggleSipSessionHold(params: {
   const tracks = sdh?.localMediaStream?.getAudioTracks() ?? [];
   for (const track of tracks) {
     track.enabled = params.hold ? false : !params.keepMuted;
+  }
+}
+
+export async function createAuthorizedSipInviter(params: {
+  userAgent: UserAgent;
+  targetUri: URI;
+  extraHeaders?: string[];
+}): Promise<Inviter> {
+  const { Inviter } = await import("sip.js");
+  return new Inviter(params.userAgent, params.targetUri, {
+    ...(params.extraHeaders && params.extraHeaders.length > 0
+      ? { extraHeaders: params.extraHeaders }
+      : {}),
+    sessionDescriptionHandlerOptions: {
+      constraints: { audio: true, video: false },
+    },
+  });
+}
+
+export async function disconnectAndUnregisterSipUa(params: {
+  userAgent: UserAgent | null;
+  registerer: Registerer | null;
+  extraHeaders?: string[];
+  timeoutMs?: number;
+}): Promise<void> {
+  const { registerer, userAgent, extraHeaders } = params;
+  const timeoutMs = params.timeoutMs ?? 2000;
+
+  if (registerer) {
+    try {
+      const { RegistererState } = await import("sip.js");
+      if (registerer.state === RegistererState.Registered) {
+        await withTimeout(
+          new Promise<void>((resolve) => {
+            void registerer
+              .unregister({
+                ...(extraHeaders && extraHeaders.length > 0
+                  ? { requestOptions: { extraHeaders } }
+                  : {}),
+                requestDelegate: {
+                  onAccept: () => resolve(),
+                  onReject: () => resolve(),
+                },
+              })
+              .catch(() => resolve());
+          }),
+          timeoutMs,
+          "SIP unregister timed out"
+        ).catch(() => {});
+      }
+    } catch {
+      // Ignore unregister errors during teardown
+    }
+  }
+
+  if (userAgent) {
+    try {
+      await userAgent.stop().catch(() => {});
+    } catch {
+      // Ignore transport shutdown errors
+    }
   }
 }
 

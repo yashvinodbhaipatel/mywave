@@ -11,6 +11,7 @@ import {
   composeE164FromCountryAndInput,
   splitE164IntoCountryAndLocal,
 } from "../webrtc/country-codes";
+import { createAuthorizedSipInviter } from "../webrtc/sip-browser";
 
 describe("Siperb API client and country-code dialing helpers", () => {
   const envBackup = { ...process.env };
@@ -320,5 +321,40 @@ describe("Siperb API client and country-code dialing helpers", () => {
     });
 
     expect(composeE164FromCountryAndInput("1", "abc").valid).toBe(false);
+  });
+
+  it("embeds Siperb Proxy headers directly onto SIP.js Inviter outgoing INVITE request", async () => {
+    const { UserAgent } = await import("sip.js");
+    const aor = UserAgent.makeURI("sip:u39a322@de2f1338ebfd5e857bc0254b4.siperb.com");
+    const target = UserAgent.makeURI("sip:12025550123@de2f1338ebfd5e857bc0254b4.siperb.com");
+    expect(aor).toBeDefined();
+    expect(target).toBeDefined();
+
+    const ua = new UserAgent({
+      uri: aor!,
+      contactName: "static_contact_xyz",
+      transportOptions: {
+        server: "wss://ws-eu-west-1.siperb.com:443/ws",
+      },
+    });
+
+    const headers = [
+      "X-Siperb-Sid: sid_secret_888",
+      "X-Siperb-Uid: uid_secret_999",
+      "Authorization: Bearer jwt_token_123",
+    ];
+    const inviter = await createAuthorizedSipInviter({
+      userAgent: ua,
+      targetUri: target!,
+      extraHeaders: headers,
+    });
+
+    expect(inviter.request.extraHeaders).toEqual(
+      expect.arrayContaining([
+        "X-Siperb-Sid: sid_secret_888",
+        "X-Siperb-Uid: uid_secret_999",
+        "Authorization: Bearer jwt_token_123",
+      ])
+    );
   });
 });

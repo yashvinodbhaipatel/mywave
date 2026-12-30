@@ -53,6 +53,8 @@ import type { WebRtcProvisionedSession } from "@/lib/webrtc/gateway-adapter";
 import type { SafeIceConfigSummary } from "@/lib/webrtc/ice";
 import {
   connectAndRegisterSipUa,
+  createAuthorizedSipInviter,
+  disconnectAndUnregisterSipUa,
   formatSipResponseError,
   inspectMicrophonePermissionState,
   requestAndVerifyMicrophone,
@@ -231,18 +233,14 @@ export default function AuthorizedCallingPage() {
 
   const cleanupSipUa = useCallback(async () => {
     stopCallTimer();
-    try {
-      const reg = registererRef.current;
-      if (reg) await reg.unregister().catch(() => {});
-    } catch {
-      // Ignore cleanup errors
-    }
-    try {
-      const ua = uaRef.current;
-      if (ua) await ua.stop().catch(() => {});
-    } catch {
-      // Ignore cleanup errors
-    }
+    const extraHeaders =
+      activeGatewaySessionRef.current?.registerExtraHeaders ??
+      activeGatewaySessionRef.current?.extraHeaders;
+    await disconnectAndUnregisterSipUa({
+      userAgent: uaRef.current,
+      registerer: registererRef.current,
+      extraHeaders,
+    });
     registererRef.current = null;
     uaRef.current = null;
     sessionRef.current = null;
@@ -949,7 +947,7 @@ export default function AuthorizedCallingPage() {
         sessionCfg.maxCallDurationSeconds ??
         state?.webrtc?.maxCallDurationSeconds ??
         3600;
-      const { UserAgent, Inviter, SessionState } = await import("sip.js");
+      const { UserAgent, SessionState } = await import("sip.js");
 
       // Re-use already registered UA only if it matches current SIP/gateway session; else reconnect cleanly
       let ua = uaRef.current;
@@ -980,6 +978,8 @@ export default function AuthorizedCallingPage() {
         uaRef.current = registered.userAgent;
         registererRef.current = registered.registerer;
         activeGatewaySessionRef.current = sessionCfg;
+      } else {
+        activeGatewaySessionRef.current = sessionCfg;
       }
 
       const targetUri = UserAgent.makeURI(`sip:${digits}@${sessionCfg.sipDomain}`);
@@ -987,7 +987,13 @@ export default function AuthorizedCallingPage() {
         throw new Error("Invalid SIP destination URI.");
       }
 
-      const inviter = new Inviter(ua, targetUri);
+      // IMPORTANT: SIP.js Inviter reads initial INVITE extraHeaders (X-Siperb-Sid, X-Siperb-Uid, SipJwt)
+      // from constructor options, NOT inviter.invite({ requestOptions }).
+      const inviter = await createAuthorizedSipInviter({
+        userAgent: ua,
+        targetUri,
+        extraHeaders: sessionCfg.extraHeaders,
+      });
       sessionRef.current = inviter;
       let rejectedReason: string | null = null;
       let wasEstablished = false;
@@ -1070,9 +1076,6 @@ export default function AuthorizedCallingPage() {
       setCallStatus("dialing");
       setStatusDetail(`Sending SIP INVITE to ${formattedDest}...`);
       await inviter.invite({
-        requestOptions: {
-          extraHeaders: sessionCfg.extraHeaders,
-        },
         sessionDescriptionHandlerOptions: {
           constraints: { audio: true, video: false },
         },
@@ -1125,8 +1128,10 @@ export default function AuthorizedCallingPage() {
   const handleKeypadPress = async (key: string) => {
     if ((callStatus === "in_call" || callStatus === "on_hold") && sessionRef.current) {
       try {
+        const extraHeaders = activeGatewaySessionRef.current?.extraHeaders;
         await sessionRef.current.info({
           requestOptions: {
+            ...(extraHeaders && extraHeaders.length > 0 ? { extraHeaders } : {}),
             body: {
               contentDisposition: "render",
               contentType: "application/dtmf-relay",
@@ -1168,6 +1173,7 @@ export default function AuthorizedCallingPage() {
         session: active,
         hold: nextHold,
         keepMuted: muted,
+        extraHeaders: activeGatewaySessionRef.current?.extraHeaders,
       });
       setOnHold(nextHold);
       setCallStatus(nextHold ? "on_hold" : "in_call");
@@ -1191,10 +1197,17 @@ export default function AuthorizedCallingPage() {
     }
     try {
       const { SessionState } = await import("sip.js");
+      const extraHeaders = activeGatewaySessionRef.current?.extraHeaders;
       if (active.state === SessionState.Established) {
-        await active.bye();
+        await active.bye(
+          extraHeaders && extraHeaders.length > 0
+            ? { requestOptions: { extraHeaders } }
+            : undefined
+        );
       } else if ("cancel" in active && typeof (active as Inviter).cancel === "function") {
-        await (active as Inviter).cancel();
+        await (active as Inviter).cancel(
+          extraHeaders && extraHeaders.length > 0 ? { extraHeaders } : undefined
+        );
       }
     } catch {
       // Ignore hang-up race errors
