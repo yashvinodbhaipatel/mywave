@@ -11,7 +11,10 @@ import {
   composeE164FromCountryAndInput,
   splitE164IntoCountryAndLocal,
 } from "../webrtc/country-codes";
-import { createAuthorizedSipInviter } from "../webrtc/sip-browser";
+import {
+  createAuthorizedSipInviter,
+  formatSipResponseError,
+} from "../webrtc/sip-browser";
 
 describe("Siperb API client and country-code dialing helpers", () => {
   const envBackup = { ...process.env };
@@ -355,6 +358,17 @@ describe("Siperb API client and country-code dialing helpers", () => {
         "X-Siperb-Uid: uid_secret_999",
         "Authorization: Bearer jwt_token_123",
       ])
+    );
+
+    const formatted = formatSipResponseError("Call rejected by SIP server", {
+      message: {
+        statusCode: 404,
+        reasonPhrase: "Not Found",
+        getHeader: (name) => (name.toLowerCase() === "reason" ? "Q.850;cause=1" : undefined),
+      },
+    });
+    expect(formatted).toBe(
+      "Call rejected by SIP server: SIP 404 Not Found (Q.850;cause=1)"
     );
   });
 });

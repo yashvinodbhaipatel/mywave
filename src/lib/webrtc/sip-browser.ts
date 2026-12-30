@@ -17,12 +17,24 @@ export type MicPermissionStatus =
 
 export function formatSipResponseError(
   prefix: string,
-  response?: { message?: { statusCode?: number; reasonPhrase?: string } }
+  response?: {
+    message?: {
+      statusCode?: number;
+      reasonPhrase?: string;
+      getHeader?: (name: string) => string | undefined;
+    };
+  }
 ): string {
   const code = response?.message?.statusCode;
   const reason = response?.message?.reasonPhrase;
+  const reasonHdr =
+    typeof response?.message?.getHeader === "function"
+      ? response.message.getHeader("Reason")?.trim()
+      : undefined;
   if (code) {
-    return `${prefix}: SIP ${code}${reason ? ` ${reason}` : ""}`;
+    return `${prefix}: SIP ${code}${reason ? ` ${reason}` : ""}${
+      reasonHdr ? ` (${reasonHdr})` : ""
+    }`;
   }
   return prefix;
 }

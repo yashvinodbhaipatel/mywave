@@ -144,6 +144,8 @@ export default function AuthorizedCallingPage() {
   const countrySelectId = useId();
   const destInputId = useId();
   const destErrorId = useId();
+  const planPrefixInputId = useId();
+  const planPrefixErrorId = useId();
 
   const [state, setState] = useState<SipCallingStateResponse | null>(null);
   const [plans, setPlans] = useState<SpoofWavePlan[]>([]);
@@ -153,6 +155,8 @@ export default function AuthorizedCallingPage() {
   const [countryDialCode, setCountryDialCode] = useState<string>("91");
   const [destination, setDestination] = useState<string>("");
   const [destError, setDestError] = useState<string | null>(null);
+  const [planDialPrefix, setPlanDialPrefix] = useState<string>("");
+  const [planPrefixError, setPlanPrefixError] = useState<string | null>(null);
 
   // Inline display-name editor for the active Caller ID
   const [editingCallerName, setEditingCallerName] = useState(false);
@@ -845,6 +849,13 @@ export default function AuthorizedCallingPage() {
   const handleStartCall = async (e: React.FormEvent) => {
     e.preventDefault();
     setCallError(null);
+    const cleanPrefix = planDialPrefix.trim();
+    if (cleanPrefix && !/^[0-9]{5}$/.test(cleanPrefix)) {
+      setPlanPrefixError("SpoofWave plan dialing prefix must be blank or 5 digits.");
+      return;
+    }
+    setPlanPrefixError(null);
+
     const composed = composeE164FromCountryAndInput(countryDialCode, destination);
     if (!composed.valid || !composed.digits || !composed.formatted) {
       setDestError(
@@ -853,6 +864,7 @@ export default function AuthorizedCallingPage() {
       return;
     }
     const digits = composed.digits;
+    const dialTargetUser = cleanPrefix ? `${cleanPrefix}${digits}` : digits;
     const formattedDest = composed.formatted;
     setDestError(null);
 
@@ -982,7 +994,9 @@ export default function AuthorizedCallingPage() {
         activeGatewaySessionRef.current = sessionCfg;
       }
 
-      const targetUri = UserAgent.makeURI(`sip:${digits}@${sessionCfg.sipDomain}`);
+      const targetUri = UserAgent.makeURI(
+        `sip:${dialTargetUser}@${sessionCfg.sipDomain}`
+      );
       if (!targetUri) {
         throw new Error("Invalid SIP destination URI.");
       }
@@ -996,6 +1010,7 @@ export default function AuthorizedCallingPage() {
       });
       sessionRef.current = inviter;
       let rejectedReason: string | null = null;
+      let rejectedBanner: string | null = null;
       let wasEstablished = false;
 
       inviter.stateChange.addListener((newState) => {
@@ -1042,7 +1057,7 @@ export default function AuthorizedCallingPage() {
           setIceStatus("closed");
           if (rejectedReason) {
             setCallStatus("failed");
-            setCallError(rejectedReason);
+            setCallError(rejectedBanner ?? rejectedReason);
             setStatusDetail(rejectedReason);
             appendCallHistory({
               startedAt,
@@ -1092,15 +1107,27 @@ export default function AuthorizedCallingPage() {
             );
           },
           onReject: (response) => {
-            const msg = formatSipResponseError("Call rejected by SIP server", response);
-            rejectedReason = msg;
-            setCallError(msg);
+            const baseMsg = formatSipResponseError("Call rejected by SIP server", response);
+            const statusCode = response.message.statusCode;
+            const balanceZero = Boolean(
+              state?.account && state.account.balanceNumber <= 0
+            );
+            const hint =
+              statusCode === 404
+                ? balanceZero
+                  ? " Siperb authenticated and delivered INVITE to sip.spoofwave.com (100 Trying), and SpoofWave Asterisk (context: billing) rejected the route with 404 because your SpoofWave balance is $0.0000 USD. Top up your SpoofWave account or verify destination coverage."
+                  : ` SpoofWave Asterisk authenticated your SIP account (100 Trying) and returned 404. Verify the number is covered on Plan #${state?.account?.planId ?? "?"} or enter the 5-digit plan dialing prefix from SpoofWave Plans.`
+                : "";
+            const fullMsg = `${baseMsg}.${hint}`;
+            rejectedReason = baseMsg;
+            rejectedBanner = fullMsg;
+            setCallError(fullMsg);
             setCallStatus("failed");
-            setStatusDetail(msg);
+            setStatusDetail(baseMsg);
             pushToast({
               tone: "error",
               title: "SIP call rejected",
-              detail: msg,
+              detail: fullMsg,
             });
           },
         },
@@ -1928,6 +1955,37 @@ export default function AuthorizedCallingPage() {
                   {destError}
                 </p>
               )}
+
+              <div className="pt-1">
+                <label
+                  htmlFor={planPrefixInputId}
+                  className="block text-[11px] font-medium text-slate-400"
+                >
+                  Optional 5-Digit SpoofWave Plan Prefix (leave blank to use default Plan #
+                  {state?.account?.planId ?? "—"})
+                </label>
+                <input
+                  id={planPrefixInputId}
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={5}
+                  value={planDialPrefix}
+                  onChange={(e) => {
+                    setPlanDialPrefix(e.target.value.replace(/[^0-9]/g, ""));
+                    if (planPrefixError) setPlanPrefixError(null);
+                  }}
+                  aria-invalid={planPrefixError ? "true" : "false"}
+                  aria-describedby={planPrefixError ? planPrefixErrorId : undefined}
+                  placeholder="Optional 5-digit prefix from sip.spoofwave.com Plans"
+                  disabled={isActiveCall}
+                  className="mw-input mt-1 min-h-10 w-full max-w-xs font-mono text-xs"
+                />
+                {planPrefixError && (
+                  <p id={planPrefixErrorId} className="mt-1 text-xs text-rose-300">
+                    {planPrefixError}
+                  </p>
+                )}
+              </div>
             </div>
 
             {rateCheckedFor && (
