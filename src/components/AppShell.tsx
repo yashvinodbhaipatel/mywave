@@ -71,6 +71,18 @@ const NAV_ITEMS: NavItem[] = [
   },
 ];
 
+const MOBILE_TAB_ITEMS: Array<{
+  href: string;
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
+}> = [
+  { href: "/", label: "Home", icon: Activity },
+  { href: "/calling", label: "Dial", icon: PhoneCall },
+  { href: "/caller-ids", label: "Caller ID", icon: BadgeCheck },
+  { href: "/rates", label: "Rates", icon: Coins },
+  { href: "/diagnostics", label: "Check", icon: Stethoscope },
+];
+
 function NavLinksList({
   pathname,
   onNavigate,
@@ -329,10 +341,43 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       {/* Main Content */}
       <main className="flex-1 min-w-0">
-        <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+        <div className="mx-auto max-w-7xl px-3.5 pt-4 pb-[calc(5.75rem+env(safe-area-inset-bottom))] sm:px-6 sm:pt-6 lg:px-8 lg:py-8">
           {children}
         </div>
       </main>
+
+      {/* Mobile Bottom Navigation Dock */}
+      <nav
+        aria-label="Quick mobile navigation"
+        className="fixed inset-x-0 bottom-0 z-30 border-t border-[var(--mw-border)] bg-[var(--mw-surface)]/95 backdrop-blur pb-[env(safe-area-inset-bottom)] lg:hidden"
+      >
+        <ul className="grid grid-cols-5" role="list">
+          {MOBILE_TAB_ITEMS.map((item) => {
+            const active =
+              item.href === "/"
+                ? pathname === "/"
+                : pathname === item.href || pathname.startsWith(`${item.href}/`);
+            const Icon = item.icon;
+            return (
+              <li key={item.href}>
+                <Link
+                  href={item.href}
+                  aria-current={active ? "page" : undefined}
+                  className={`flex min-h-14 flex-col items-center justify-center gap-0.5 px-1 py-1.5 text-[11px] font-medium transition-colors ${
+                    active ? "text-sky-300" : "text-slate-400 hover:text-slate-100"
+                  }`}
+                >
+                  <Icon
+                    className={`h-4 w-4 ${active ? "text-sky-400" : "text-slate-400"}`}
+                    aria-hidden="true"
+                  />
+                  <span className="truncate max-w-full">{item.label}</span>
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      </nav>
     </div>
   );
 }

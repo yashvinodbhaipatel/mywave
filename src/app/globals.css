@@ -50,6 +50,8 @@ body {
   color: var(--mw-text);
   font-family: var(--font-jakarta), ui-sans-serif, system-ui, -apple-system, sans-serif;
   min-height: 100%;
+  overscroll-behavior-x: none;
+  overflow-x: clip;
 }
 
 ::selection {
@@ -194,6 +196,8 @@ dialog.mw-drawer::backdrop {
   .mw-select {
     font: inherit;
     font-size: max(1rem, 0.9375rem);
+    min-width: 0;
+    max-width: 100%;
     min-height: 48px;
     background-color: #081020;
     color: var(--mw-text);
@@ -201,6 +205,10 @@ dialog.mw-drawer::backdrop {
     border-radius: 0.625rem;
     padding: 0.625rem 0.875rem;
     transition: border-color 150ms ease, box-shadow 150ms ease;
+  }
+
+  .mw-select {
+    text-overflow: ellipsis;
   }
 }
 
@@ -437,16 +445,32 @@ a:focus-visible {
   overflow: visible;
 }
 
+@media (prefers-reduced-motion: no-preference) {
+  .mw-touch-key {
+    transition: transform 90ms ease, background-color 140ms ease, border-color 140ms ease;
+  }
+  .mw-touch-key:active:not(:disabled) {
+    transform: scale(0.96);
+  }
+}
+
 .mw-toast-stack {
   position: fixed;
-  inset-block-end: 1.25rem;
-  inset-inline-end: 1.25rem;
+  inset-block-end: calc(5.25rem + env(safe-area-inset-bottom));
+  inset-inline-end: 0.75rem;
   z-index: 60;
   display: flex;
   flex-direction: column;
   gap: 0.625rem;
-  max-width: min(25rem, calc(100vw - 2rem));
+  max-width: min(25rem, calc(100vw - 1.5rem));
   pointer-events: none;
+}
+
+@media (min-width: 1024px) {
+  .mw-toast-stack {
+    inset-block-end: 1.25rem;
+    inset-inline-end: 1.25rem;
+  }
 }
 
 .mw-toast-card {

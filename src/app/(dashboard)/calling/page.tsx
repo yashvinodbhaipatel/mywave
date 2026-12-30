@@ -7,7 +7,10 @@ import {
   Activity,
   AlertTriangle,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Clock,
+  Delete,
   History,
   Mic,
   MicOff,
@@ -22,7 +25,6 @@ import {
   ShieldCheck,
   Stethoscope,
   Wifi,
-  WifiOff,
 } from "lucide-react";
 import type { Invitation, Inviter, Registerer, Session, UserAgent } from "sip.js";
 import { CallerIdManager } from "@/components/CallerIdManager";
@@ -157,6 +159,7 @@ export default function AuthorizedCallingPage() {
   const [destError, setDestError] = useState<string | null>(null);
   const [planDialPrefix, setPlanDialPrefix] = useState<string>("");
   const [planPrefixError, setPlanPrefixError] = useState<string | null>(null);
+  const [mobileSetupOpen, setMobileSetupOpen] = useState(false);
 
   // Inline display-name editor for the active Caller ID
   const [editingCallerName, setEditingCallerName] = useState(false);
@@ -1370,21 +1373,33 @@ export default function AuthorizedCallingPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-50 sm:text-3xl">
-            Authorized SIP Calling
-          </h1>
-          <p className="mt-1 text-sm text-slate-300">
-            WebRTC SIP console using verified credentials, authorized Caller IDs, and live
-            tariffs.
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h1 className="text-xl font-bold tracking-tight text-slate-50 sm:text-3xl">
+              SIP Calling
+            </h1>
+            {state?.account && (
+              <span
+                className={`inline-flex items-center rounded-full border px-2.5 py-0.5 font-mono text-xs font-semibold ${
+                  state.account.balanceNumber > 0
+                    ? "border-emerald-500/35 bg-emerald-950/35 text-emerald-300"
+                    : "border-amber-500/35 bg-amber-950/35 text-amber-200"
+                }`}
+              >
+                ${state.account.balance} USD
+              </span>
+            )}
+          </div>
+          <p className="mt-0.5 text-xs text-slate-400 sm:text-sm sm:text-slate-300">
+            WebRTC dialer · Verified Caller IDs &amp; live tariffs
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2">
           <Link
             href="/diagnostics"
-            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-sky-500/35 bg-sky-950/35 px-4 py-2 text-sm font-medium text-sky-200 hover:bg-sky-900/45"
+            className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl border border-sky-500/35 bg-sky-950/35 px-3.5 py-2 text-xs font-medium text-sky-200 hover:bg-sky-900/45 sm:flex-initial sm:text-sm"
           >
             <Stethoscope className="h-4 w-4" aria-hidden="true" />
             <span>Diagnostics</span>
@@ -1394,13 +1409,13 @@ export default function AuthorizedCallingPage() {
             type="button"
             onClick={() => void loadCallingState()}
             disabled={loading}
-            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-[var(--mw-border-strong)] bg-[var(--mw-surface)] px-4 py-2 text-sm font-medium text-slate-100 hover:bg-slate-800 disabled:opacity-60"
+            className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl border border-[var(--mw-border-strong)] bg-[var(--mw-surface)] px-3.5 py-2 text-xs font-medium text-slate-100 hover:bg-slate-800 disabled:opacity-60 sm:flex-initial sm:text-sm"
           >
             <RefreshCw
               className={`h-4 w-4 ${loading ? "animate-spin" : ""}`}
               aria-hidden="true"
             />
-            <span>Sync SIP Status</span>
+            <span>Sync Status</span>
           </button>
         </div>
       </div>
@@ -1432,19 +1447,16 @@ export default function AuthorizedCallingPage() {
         />
       )}
 
-      {/* Hosted Siperb + SpoofWave SIP Trunk Architecture Bar */}
+      {/* Hosted Siperb + SpoofWave SIP Trunk Strip */}
       {(state?.siperb || state?.spoofwaveTrunk) && (
-        <section className="rounded-2xl border border-[var(--mw-border)] bg-[#081020] p-4">
-          <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-            <div className="flex items-start gap-3">
-              <div className="mt-0.5 rounded-xl border border-sky-500/30 bg-sky-950/35 p-2 text-sky-300">
+        <section className="rounded-2xl border border-[var(--mw-border)] bg-[#081020] p-3.5 sm:p-4">
+          <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-start gap-2.5 min-w-0">
+              <div className="mt-0.5 rounded-xl border border-sky-500/30 bg-sky-950/35 p-2 text-sky-300 shrink-0">
                 <Server className="h-4 w-4" aria-hidden="true" />
               </div>
-              <div className="space-y-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-xs font-semibold uppercase tracking-wider text-slate-300">
-                    Hosted VoIP Path
-                  </span>
+              <div className="min-w-0 space-y-1">
+                <div className="flex flex-wrap items-center gap-1.5">
                   <StatusBadge
                     variant={
                       isSiperbGateway && state?.siperb?.apiReachable
@@ -1458,20 +1470,20 @@ export default function AuthorizedCallingPage() {
                     label={
                       isSiperbGateway
                         ? state.wssConfigured
-                          ? `Siperb WSS Proxy (${state.siperb?.targetConnection?.name ?? "webwave"})`
-                          : "Siperb Gateway Partial"
-                        : `SpoofWave ${state?.spoofwaveTrunk?.transport ?? "UDP"} Trunk`
+                          ? `Siperb WSS (${state.siperb?.targetConnection?.name ?? "webwave"})`
+                          : "Siperb Setup Partial"
+                        : `SpoofWave ${state?.spoofwaveTrunk?.transport ?? "UDP"}`
                     }
                   />
                   {state?.account && Number.parseFloat(state.account.balance) <= 0 && (
                     <StatusBadge
                       variant="warning"
-                      label="SpoofWave Balance $0.00 (Paid Calls Rejected)"
+                      label="Balance $0.00 — Top up for PSTN"
                     />
                   )}
                 </div>
-                <p className="text-xs text-slate-400">
-                  Browser WebRTC (WSS) →{" "}
+                <p className="hidden text-xs text-slate-400 sm:block">
+                  WebRTC WSS →{" "}
                   <span className="font-mono text-slate-200">
                     {state?.siperb?.targetConnection?.sbcHost ??
                       state?.siperb?.wssUrlMasked ??
@@ -1484,7 +1496,7 @@ export default function AuthorizedCallingPage() {
                     {state?.spoofwaveTrunk?.transport ?? "UDP"}
                   </span>
                   {state?.siperb?.targetConnection
-                    ? ` · Outbound connection "${state.siperb.targetConnection.name}": ${state.siperb.targetConnection.statusLabel}`
+                    ? ` · Connection "${state.siperb.targetConnection.name}": ${state.siperb.targetConnection.statusLabel}`
                     : ""}
                 </p>
               </div>
@@ -1492,7 +1504,7 @@ export default function AuthorizedCallingPage() {
 
             <Link
               href="/diagnostics"
-              className="inline-flex min-h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-sky-500/35 bg-sky-950/30 px-3 py-1.5 text-xs font-semibold text-sky-200 hover:bg-sky-900/40"
+              className="hidden sm:inline-flex min-h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-sky-500/35 bg-sky-950/30 px-3 py-1.5 text-xs font-semibold text-sky-200 hover:bg-sky-900/40"
             >
               <Stethoscope className="h-3.5 w-3.5" aria-hidden="true" />
               <span>8-Layer Diagnostics</span>
@@ -1566,329 +1578,135 @@ export default function AuthorizedCallingPage() {
         </div>
       )}
 
-      <div className="grid gap-6 lg:grid-cols-12">
-        {/* Left: Credential, Plan & Destination Form */}
-        <section className="mw-card lg:col-span-7 rounded-2xl border border-[var(--mw-border)] bg-[var(--mw-surface)] p-5 space-y-5">
-          <div className="flex items-center justify-between gap-2">
-            <h2 className="text-base font-semibold text-slate-100">
-              Authorized Call Setup
-            </h2>
-            {state?.wssConfigured ? (
-              <StatusBadge
-                variant="success"
-                label={
-                  isSiperbGateway
-                    ? "Siperb Hosted WSS"
-                    : isSelfHostedGateway
-                      ? `WSS Gateway (${gwMode.toUpperCase()})`
-                      : "WSS Gateway Configured"
-                }
-              />
-            ) : (
-              <StatusBadge variant="neutral" label="WSS Gateway Unready" />
-            )}
-          </div>
-
-          <form onSubmit={handleStartCall} className="space-y-4">
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div>
-                <label
-                  htmlFor={sipSelectId}
-                  className="block text-xs font-medium text-slate-300"
-                >
-                  {isSelfHostedGateway
-                    ? "Owned SIP Trunk Account"
-                    : "Owned Dynamic SIP Account"}
-                </label>
-                <select
-                  id={sipSelectId}
-                  value={selectedSipId}
-                  onChange={(e) => handleSipAccountChange(e.target.value)}
-                  disabled={selectableSipAccounts.length === 0 || isActiveCall}
-                  className="mw-select mt-1.5 w-full"
-                >
-                  {selectableSipAccounts.length === 0 ? (
-                    <option value="">No compatible SIP accounts</option>
-                  ) : (
-                    selectableSipAccounts.map((acc) => (
-                      <option key={acc.id} value={String(acc.id)}>
-                        #{acc.id} — {acc.username} ({acc.mode} · {acc.statusLabel})
-                      </option>
-                    ))
-                  )}
-                </select>
-              </div>
-
-              <div>
-                <div className="flex items-center justify-between gap-2">
-                  <label
-                    htmlFor={callerSelectId}
-                    className="block text-xs font-medium text-slate-300"
-                  >
-                    Active Outbound Caller ID
-                  </label>
-                  <button
-                    type="button"
-                    onClick={() => setManageCallerIdsOpen(true)}
-                    className="text-[11px] font-semibold text-sky-400 underline underline-offset-2 hover:text-sky-300"
-                  >
-                    Manage Caller IDs
-                  </button>
-                </div>
-                <select
-                  id={callerSelectId}
-                  value={selectedCallerObj ? selectedCallerObj.digits : ""}
-                  onChange={(e) => {
-                    setSelectedCallerId(e.target.value);
-                    setEditingCallerName(false);
-                  }}
-                  disabled={
-                    permittedCallerIdsForSip.length === 0 || isActiveCall
-                  }
-                  className="mw-select mt-1.5 w-full font-mono"
-                >
-                  {permittedCallerIdsForSip.length === 0 ? (
-                    <option value="">
-                      No provider-permitted Caller ID for this SIP
-                    </option>
-                  ) : null}
-                  {callerIds.map((entry) => {
-                    const permittedHere = isCallerIdPermittedForSipAccount(
-                      entry,
-                      selectedSipObj,
-                      accountCallerId
-                    );
-                    const tag = entry.spoofwaveVerified
-                      ? "Verified"
-                      : permittedHere
-                        ? "Assigned by SIP account"
-                        : entry.providerAssigned
-                          ? "Other SIP Account"
-                          : entry.sources.includes("env_allowlist")
-                            ? "Allowlist — Assign First"
-                            : "Unverified · Blocked";
-                    return (
-                      <option
-                        key={entry.id}
-                        value={entry.digits}
-                        disabled={!permittedHere}
-                      >
-                        {entry.formatted} — {entry.label} [{tag}]
-                      </option>
-                    );
-                  })}
-                </select>
-              </div>
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+        {/* Softphone Dialer Card — First on mobile for instant one-handed dialing, Right column on desktop */}
+        <section className="mw-card order-1 min-w-0 lg:order-2 lg:col-span-5 rounded-2xl border border-[var(--mw-border)] bg-[var(--mw-surface)] p-4 sm:p-5 space-y-4">
+          {/* Compact Live Status, Timer & Connection Quick Bar */}
+          <div className="rounded-2xl border border-[var(--mw-border)] bg-[#081020] p-3.5 space-y-2.5">
+            <div className="sr-only" aria-live="polite">
+              {`Call status: ${callStatus.replace("_", " ")}. ${statusDetail}`}
             </div>
 
-            {/* Active Caller ID Banner + Inline Display Name Edit */}
-            <div className="rounded-xl border border-[var(--mw-border-strong)] bg-[#081020] p-3.5 space-y-2.5">
-              {selectedCallerObj ? (
-                <>
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex flex-wrap items-center gap-2 min-w-0">
-                      <span
-                        className="h-2 w-2 rounded-full bg-emerald-400 shrink-0"
-                        aria-hidden="true"
-                      />
-                      <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                        Active Caller ID
-                      </span>
-                      <span className="font-mono text-sm font-bold text-sky-300">
-                        {selectedCallerObj.formatted}
-                      </span>
-                      <span className="text-xs font-semibold text-slate-100 truncate">
-                        ({selectedCallerObj.label})
-                      </span>
-                      <StatusBadge
-                        variant="success"
-                        label={
-                          selectedCallerObj.spoofwaveVerified
-                            ? "Verified by SpoofWave"
-                            : "Assigned by SIP account · No extra verification needed"
-                        }
-                        className="whitespace-normal text-left sm:whitespace-nowrap"
-                      />
-                    </div>
-
-                    {!editingCallerName && (
-                      <button
-                        type="button"
-                        onClick={openInlineNameEdit}
-                        disabled={isActiveCall}
-                        className="inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-[var(--mw-border-strong)] bg-slate-900 px-2.5 py-1 text-xs font-medium text-sky-300 hover:bg-slate-800 disabled:opacity-50"
-                      >
-                        <Pencil className="h-3 w-3" aria-hidden="true" />
-                        <span>Edit Display Name</span>
-                      </button>
-                    )}
-                  </div>
-
-                  {editingCallerName && (
-                    <div className="flex flex-col gap-2 border-t border-[var(--mw-border)] pt-2.5 sm:flex-row sm:items-end">
-                      <div className="flex-1">
-                        <label
-                          htmlFor={callerNameInputId}
-                          className="block text-[11px] font-medium text-slate-300"
-                        >
-                          Display Name for {selectedCallerObj.formatted}
-                        </label>
-                        <input
-                          ref={callerNameInputRef}
-                          id={callerNameInputId}
-                          type="text"
-                          maxLength={40}
-                          value={callerNameDraft}
-                          onChange={(e) => {
-                            setCallerNameDraft(e.target.value);
-                            if (callerNameError) setCallerNameError(null);
-                          }}
-                          onKeyDown={(e) => {
-                            if (e.key === "Enter") {
-                              e.preventDefault();
-                              if (
-                                e.nativeEvent.isComposing ||
-                                e.keyCode === 229
-                              ) {
-                                return;
-                              }
-                              void handleSaveCallerDisplayName();
-                            } else if (e.key === "Escape") {
-                              e.preventDefault();
-                              setEditingCallerName(false);
-                              setCallerNameError(null);
-                            }
-                          }}
-                          aria-invalid={callerNameError ? "true" : "false"}
-                          aria-describedby={
-                            callerNameError ? callerNameErrorId : undefined
-                          }
-                          placeholder="e.g. Support Desk, Business Line"
-                          className="mw-input mt-1 min-h-10 w-full text-sm"
-                        />
-                        {callerNameError && (
-                          <p
-                            id={callerNameErrorId}
-                            role="alert"
-                            className="mt-1 text-xs text-rose-300"
-                          >
-                            {callerNameError}
-                          </p>
-                        )}
-                      </div>
-                      <div className="flex gap-2">
-                        <button
-                          type="button"
-                          disabled={savingCallerName}
-                          onClick={() => void handleSaveCallerDisplayName()}
-                          className="min-h-10 rounded-lg bg-blue-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-blue-500 disabled:opacity-50"
-                        >
-                          {savingCallerName ? "Saving..." : "Save Name"}
-                        </button>
-                        <button
-                          type="button"
-                          disabled={savingCallerName}
-                          onClick={() => {
-                            setEditingCallerName(false);
-                            setCallerNameError(null);
-                          }}
-                          className="min-h-10 rounded-lg border border-[var(--mw-border-strong)] bg-slate-900 px-3 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-800"
-                        >
-                          Cancel
-                        </button>
-                      </div>
-                    </div>
-                  )}
-
-                  <p className="text-[11px] leading-relaxed text-slate-300">
-                    Assigned to SIP #{selectedSipObj?.id ?? "—"} (
-                    {selectedSipObj?.username ?? "—"}) — selected automatically with
-                    no extra MyWave verification needed.{" "}
-                    {!state?.wssConfigured
-                      ? "Dialing stays disabled until a compatible WebRTC WSS gateway (such as Siperb) is provisioned."
-                      : selectedSipObj?.status !== 1
-                        ? "Dialing is disabled while this SIP account is inactive."
-                        : "Gateway WSS registration and Caller ID permissions are ready."}
-                  </p>
-                </>
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-baseline gap-2.5 min-w-0">
+                <p className="text-2xl font-bold font-mono tabular-nums text-slate-50">
+                  {formatSeconds(callSeconds)}
+                </p>
+                <span className="truncate text-xs text-slate-400">
+                  {statusDetail}
+                </span>
+              </div>
+              {state?.wssConfigured ? (
+                <StatusBadge
+                  variant={
+                    callStatus === "in_call"
+                      ? "success"
+                      : callStatus === "on_hold"
+                        ? "warning"
+                        : callStatus === "failed"
+                          ? "danger"
+                          : callStatus === "ended"
+                            ? "neutral"
+                            : "info"
+                  }
+                  label={callStatus.replace("_", " ").toUpperCase()}
+                />
               ) : (
-                <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-                  <p className="text-xs text-amber-200">
-                    No Caller ID is currently assigned on this SIP account. Open{" "}
-                    <strong>Manage Caller IDs</strong> to assign a Caller ID you
-                    own to this SIP account via SpoofWave.
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => setManageCallerIdsOpen(true)}
-                    className="shrink-0 rounded-lg border border-sky-500/40 bg-sky-950/35 px-3 py-1.5 text-xs font-semibold text-sky-200 hover:bg-sky-900/45"
-                  >
-                    Open Manage Caller IDs
-                  </button>
-                </div>
+                <StatusBadge variant="warning" label="WSS MISSING" />
               )}
             </div>
 
-            {/* Plan selector matching SpoofWave webphone docs */}
-            <div className="rounded-xl border border-[var(--mw-border)] bg-[#081020] p-4">
-              <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
-                <div className="flex-1">
-                  <label
-                    htmlFor={planSelectId}
-                    className="block text-xs font-medium text-slate-300"
-                  >
-                    Billing Plan Selector (Current:{" "}
-                    <span className="text-sky-300">
-                      {state?.account?.planName ?? "—"}
-                    </span>
-                    )
-                  </label>
-                  <select
-                    id={planSelectId}
-                    value={selectedPlanId}
-                    onChange={(e) => setSelectedPlanId(e.target.value)}
-                    disabled={plans.length === 0 || isActiveCall}
-                    className="mw-select mt-1.5 w-full"
-                  >
-                    {plans.map((p) => (
-                      <option key={p.id} value={String(p.id)}>
-                        #{p.id} — {p.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
+            {/* One-tap Connection, Mic & Caller ID Quick Strip */}
+            <div className="flex flex-wrap items-center gap-2 pt-0.5">
+              {registrationStatus === "registered" ? (
                 <button
                   type="button"
-                  onClick={() => setPlanConfirmOpen(true)}
-                  disabled={
-                    !selectedPlanId ||
-                    selectedPlanId === String(state?.account?.planId) ||
-                    isActiveCall
-                  }
-                  className="min-h-12 rounded-xl border border-[var(--mw-border-strong)] bg-slate-900 px-4 py-2 text-xs font-semibold text-slate-100 hover:bg-slate-800 disabled:opacity-50"
+                  onClick={() => void handleDisconnectGateway()}
+                  disabled={gatewayBusy || isActiveCall}
+                  className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-emerald-500/35 bg-emerald-950/30 px-2.5 py-1 text-xs font-semibold text-emerald-300 hover:bg-emerald-900/40 disabled:opacity-50"
                 >
-                  Apply Plan
+                  <Wifi className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>SIP Connected · Tap to Disconnect</span>
                 </button>
-              </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => void handleConnectAndRegister()}
+                  disabled={!state?.wssConfigured || gatewayBusy || isActiveCall}
+                  className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-sky-500/35 bg-sky-950/35 px-2.5 py-1 text-xs font-semibold text-sky-200 hover:bg-sky-900/45 disabled:opacity-45"
+                >
+                  <Wifi className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>{gatewayBusy ? "Connecting..." : "Connect & Register"}</span>
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={() => void handleCheckMicrophone()}
+                disabled={micStatus === "checking" || isActiveCall}
+                className={`inline-flex min-h-9 items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium disabled:opacity-50 ${
+                  micStatus === "granted"
+                    ? "border-emerald-500/30 bg-emerald-950/20 text-emerald-300 hover:bg-emerald-950/35"
+                    : micStatus === "denied" || micStatus === "insecure_context"
+                      ? "border-rose-500/35 bg-rose-950/25 text-rose-300 hover:bg-rose-950/40"
+                      : "border-[var(--mw-border-strong)] bg-slate-900 text-slate-200 hover:bg-slate-800"
+                }`}
+              >
+                <Mic className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>
+                  {micStatus === "granted"
+                    ? "Mic Ready"
+                    : micStatus === "checking"
+                      ? "Checking..."
+                      : "Check Mic"}
+                </span>
+              </button>
             </div>
 
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--mw-border)] pt-2 text-[11px] text-slate-300">
+              <span className="truncate">
+                CID:{" "}
+                {selectedCallerObj ? (
+                  <strong className="font-mono text-sky-300">
+                    {selectedCallerObj.formatted}
+                  </strong>
+                ) : (
+                  <span className="text-amber-300">Assign Caller ID</span>
+                )}{" "}
+                <span className="text-slate-400">
+                  · SIP #{selectedSipObj?.id ?? "—"}
+                </span>
+              </span>
+              <button
+                type="button"
+                onClick={() => setManageCallerIdsOpen(true)}
+                className="font-semibold text-sky-400 underline underline-offset-2 hover:text-sky-300"
+              >
+                Caller IDs
+              </button>
+            </div>
+          </div>
+
+          <form onSubmit={handleStartCall} className="space-y-3.5">
+            {/* Phone Number Entry & Country Selector (>=16px on mobile to avoid iOS zoom) */}
             <div className="space-y-1.5">
-              <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center justify-between gap-2">
                 <label
                   htmlFor={destInputId}
                   className="block text-xs font-medium text-slate-300"
                 >
-                  Authorized Destination Number{" "}
+                  Destination Number{" "}
                   <span aria-hidden="true" className="text-sky-400">
                     *
                   </span>
                 </label>
                 <span className="text-[11px] text-slate-400">
-                  Select country code for local digits, or enter +E.164 directly
+                  Local digits or +E.164
                 </span>
               </div>
-              <div className="grid gap-2 sm:grid-cols-12">
-                <div className="sm:col-span-5 min-w-0">
+
+              <div className="grid grid-cols-12 gap-2">
+                <div className="col-span-5 min-w-0">
                   <label htmlFor={countrySelectId} className="sr-only">
                     Destination Country Code
                   </label>
@@ -1900,20 +1718,21 @@ export default function AuthorizedCallingPage() {
                       if (destError) setDestError(null);
                     }}
                     disabled={isActiveCall}
-                    className="mw-select min-h-12 w-full min-w-0 text-xs"
+                    className="mw-select min-h-12 w-full min-w-0 text-base sm:text-sm"
                   >
                     {COUNTRY_DIAL_CODES.map((c) => (
                       <option key={`${c.iso}-${c.dialCode}`} value={c.dialCode}>
-                        {c.iso} (+{c.dialCode}) — {c.name}
+                        {c.iso} (+{c.dialCode})
                       </option>
                     ))}
                   </select>
                 </div>
-                <div className="sm:col-span-7 min-w-0">
+                <div className="col-span-7 min-w-0">
                   <input
                     id={destInputId}
                     type="tel"
                     inputMode="tel"
+                    size={1}
                     value={destination}
                     onChange={(e) => {
                       const val = e.target.value;
@@ -1924,20 +1743,27 @@ export default function AuthorizedCallingPage() {
                     }}
                     aria-invalid={destError ? "true" : "false"}
                     aria-describedby={destError ? destErrorId : undefined}
-                    placeholder="2025550123 or +12025550123"
+                    placeholder="Phone or +code"
                     disabled={isActiveCall}
-                    className={`mw-input min-h-12 w-full min-w-0 font-mono ${
+                    className={`mw-input min-h-12 w-full min-w-0 font-mono text-base sm:text-lg ${
                       destError ? "user-invalid-fallback" : ""
                     }`}
                   />
                 </div>
               </div>
-              <div className="flex flex-wrap items-center gap-2">
+
+              {destError && (
+                <p id={destErrorId} className="text-xs text-rose-300">
+                  {destError}
+                </p>
+              )}
+
+              <div className="grid grid-cols-2 gap-2 pt-0.5">
                 <button
                   type="button"
                   onClick={() => void handleCheckRate()}
                   disabled={rateLoading || !destination.trim()}
-                  className="min-h-10 rounded-xl border border-[var(--mw-border-strong)] bg-slate-900 px-3.5 py-2 text-xs font-semibold text-slate-100 hover:bg-slate-800 disabled:opacity-50"
+                  className="min-h-10 rounded-xl border border-[var(--mw-border-strong)] bg-slate-900 px-3 py-2 text-xs font-semibold text-slate-100 hover:bg-slate-800 disabled:opacity-50"
                 >
                   {rateLoading ? "Checking..." : "Check Rate"}
                 </button>
@@ -1945,46 +1771,10 @@ export default function AuthorizedCallingPage() {
                   type="button"
                   onClick={() => setHlrConfirmOpen(true)}
                   disabled={!destination.trim() || hlrBusy}
-                  className="min-h-10 rounded-xl border border-sky-500/35 bg-sky-950/35 px-3.5 py-2 text-xs font-semibold text-sky-200 hover:bg-sky-900/40 disabled:opacity-50"
+                  className="min-h-10 rounded-xl border border-sky-500/35 bg-sky-950/35 px-3 py-2 text-xs font-semibold text-sky-200 hover:bg-sky-900/40 disabled:opacity-50"
                 >
-                  HLR Check ($0.01)
+                  HLR ($0.01)
                 </button>
-              </div>
-              {destError && (
-                <p id={destErrorId} className="mt-1 text-xs text-rose-300">
-                  {destError}
-                </p>
-              )}
-
-              <div className="pt-1">
-                <label
-                  htmlFor={planPrefixInputId}
-                  className="block text-[11px] font-medium text-slate-400"
-                >
-                  Optional 5-Digit SpoofWave Plan Prefix (leave blank to use default Plan #
-                  {state?.account?.planId ?? "—"})
-                </label>
-                <input
-                  id={planPrefixInputId}
-                  type="text"
-                  inputMode="numeric"
-                  maxLength={5}
-                  value={planDialPrefix}
-                  onChange={(e) => {
-                    setPlanDialPrefix(e.target.value.replace(/[^0-9]/g, ""));
-                    if (planPrefixError) setPlanPrefixError(null);
-                  }}
-                  aria-invalid={planPrefixError ? "true" : "false"}
-                  aria-describedby={planPrefixError ? planPrefixErrorId : undefined}
-                  placeholder="Optional 5-digit prefix from sip.spoofwave.com Plans"
-                  disabled={isActiveCall}
-                  className="mw-input mt-1 min-h-10 w-full max-w-xs font-mono text-xs"
-                />
-                {planPrefixError && (
-                  <p id={planPrefixErrorId} className="mt-1 text-xs text-rose-300">
-                    {planPrefixError}
-                  </p>
-                )}
               </div>
             </div>
 
@@ -1993,7 +1783,7 @@ export default function AuthorizedCallingPage() {
                 {rateMatch ? (
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="text-slate-200">
-                      Route: <strong>{rateMatch.destination}</strong> (+{rateMatch.prefix})
+                      <strong>{rateMatch.destination}</strong> (+{rateMatch.prefix})
                     </span>
                     <span className="font-mono font-semibold text-emerald-300">
                       ${rateMatch.rateFormatted} USD/min ({rateMatch.initBlock}s/
@@ -2029,16 +1819,79 @@ export default function AuthorizedCallingPage() {
               </div>
             )}
 
-            {/* Dial / Hold / Mute / Hang-up Controls */}
-            <div className="flex flex-wrap gap-2.5 pt-2">
+            {/* Big Touch-Friendly 3x4 Keypad */}
+            <div>
+              <div className="mb-1.5 flex items-center justify-between text-[11px] text-slate-400">
+                <span>
+                  {callStatus === "in_call" || callStatus === "on_hold"
+                    ? "Live DTMF Keypad"
+                    : "Dialpad"}
+                </span>
+                <div className="flex items-center gap-3">
+                  <button
+                    type="button"
+                    disabled={isActiveCall || !destination}
+                    onClick={() => {
+                      setDestination("");
+                      setDestError(null);
+                      setRateMatch(null);
+                      setRateCheckedFor(null);
+                    }}
+                    className="rounded px-1.5 py-0.5 hover:text-slate-100 disabled:opacity-40"
+                  >
+                    Clear
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Backspace digit"
+                    disabled={isActiveCall || !destination}
+                    onClick={() => setDestination((prev) => prev.slice(0, -1))}
+                    className="inline-flex min-h-8 min-w-9 items-center justify-center rounded-lg border border-[var(--mw-border)] bg-[#081020] px-2 text-slate-200 hover:bg-slate-800 disabled:opacity-40"
+                  >
+                    <Delete className="h-3.5 w-3.5" aria-hidden="true" />
+                  </button>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-3 gap-2">
+                {DIALPAD_ITEMS.map(({ key, sub }) => {
+                  const isDtmfCapable = callStatus === "in_call" || callStatus === "on_hold";
+                  const disabled = isDtmfCapable
+                    ? false
+                    : isActiveCall || !/^[0-9]$/.test(key);
+                  return (
+                    <button
+                      key={key}
+                      type="button"
+                      disabled={disabled}
+                      onClick={() => void handleKeypadPress(key)}
+                      aria-label={sub ? `Dial ${key} ${sub}` : `Dial ${key}`}
+                      className="mw-touch-key flex min-h-14 flex-col items-center justify-center rounded-2xl border border-[var(--mw-border)] bg-[#081020] py-1.5 hover:border-blue-500/45 hover:bg-slate-800 disabled:opacity-45"
+                    >
+                      <span className="text-lg font-semibold font-mono text-slate-100 leading-tight">
+                        {key}
+                      </span>
+                      {sub ? (
+                        <span className="text-[9px] tracking-widest text-slate-400">
+                          {sub}
+                        </span>
+                      ) : null}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Primary Call & In-Call Control Buttons */}
+            <div className="space-y-2 pt-1">
               <button
                 type="submit"
                 disabled={
                   !sipSupportsConnection || !callerPermittedForCall || isActiveCall
                 }
-                className="inline-flex min-h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-blue-500 disabled:cursor-not-allowed disabled:opacity-50"
+                className="inline-flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl bg-blue-600 px-5 py-3 text-base font-semibold text-white shadow-lg shadow-blue-950/40 hover:bg-blue-500 disabled:cursor-not-allowed disabled:opacity-50"
               >
-                <PhoneCall className="h-4 w-4" aria-hidden="true" />
+                <PhoneCall className="h-5 w-5" aria-hidden="true" />
                 <span>
                   {!state?.wssConfigured
                     ? isSiperbGateway
@@ -2058,285 +1911,506 @@ export default function AuthorizedCallingPage() {
                 </span>
               </button>
 
-              <button
-                type="button"
-                onClick={() => void handleToggleHold()}
-                disabled={
-                  (callStatus !== "in_call" && callStatus !== "on_hold") || holdBusy
-                }
-                aria-pressed={onHold}
-                className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-[var(--mw-border-strong)] bg-slate-900 px-4 py-2.5 text-sm font-medium text-slate-100 hover:bg-slate-800 disabled:opacity-45"
-              >
-                {onHold ? (
-                  <Play className="h-4 w-4 text-emerald-400" aria-hidden="true" />
-                ) : (
-                  <Pause className="h-4 w-4 text-amber-400" aria-hidden="true" />
-                )}
-                <span>{onHold ? "Resume" : "Hold"}</span>
-              </button>
+              <div className="grid grid-cols-3 gap-2">
+                <button
+                  type="button"
+                  onClick={() => void handleToggleHold()}
+                  disabled={
+                    (callStatus !== "in_call" && callStatus !== "on_hold") || holdBusy
+                  }
+                  aria-pressed={onHold}
+                  className="inline-flex min-h-12 items-center justify-center gap-1.5 rounded-xl border border-[var(--mw-border-strong)] bg-slate-900 px-2 py-2 text-xs font-medium text-slate-100 hover:bg-slate-800 disabled:opacity-45 sm:text-sm"
+                >
+                  {onHold ? (
+                    <Play className="h-4 w-4 text-emerald-400" aria-hidden="true" />
+                  ) : (
+                    <Pause className="h-4 w-4 text-amber-400" aria-hidden="true" />
+                  )}
+                  <span>{onHold ? "Resume" : "Hold"}</span>
+                </button>
 
-              <button
-                type="button"
-                onClick={handleToggleMute}
-                disabled={callStatus !== "in_call" && callStatus !== "on_hold"}
-                aria-pressed={muted}
-                className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-[var(--mw-border-strong)] bg-slate-900 px-4 py-2.5 text-sm font-medium text-slate-100 hover:bg-slate-800 disabled:opacity-45"
-              >
-                {muted ? (
-                  <MicOff className="h-4 w-4 text-amber-400" aria-hidden="true" />
-                ) : (
-                  <Mic className="h-4 w-4 text-emerald-400" aria-hidden="true" />
-                )}
-                <span>{muted ? "Unmute" : "Mute"}</span>
-              </button>
+                <button
+                  type="button"
+                  onClick={handleToggleMute}
+                  disabled={callStatus !== "in_call" && callStatus !== "on_hold"}
+                  aria-pressed={muted}
+                  className="inline-flex min-h-12 items-center justify-center gap-1.5 rounded-xl border border-[var(--mw-border-strong)] bg-slate-900 px-2 py-2 text-xs font-medium text-slate-100 hover:bg-slate-800 disabled:opacity-45 sm:text-sm"
+                >
+                  {muted ? (
+                    <MicOff className="h-4 w-4 text-amber-400" aria-hidden="true" />
+                  ) : (
+                    <Mic className="h-4 w-4 text-emerald-400" aria-hidden="true" />
+                  )}
+                  <span>{muted ? "Unmute" : "Mute"}</span>
+                </button>
 
-              <button
-                type="button"
-                onClick={() => void handleHangUp()}
-                disabled={!isActiveCall}
-                className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-rose-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-rose-500 disabled:opacity-45"
-              >
-                <PhoneOff className="h-4 w-4" aria-hidden="true" />
-                <span>Hang Up</span>
-              </button>
+                <button
+                  type="button"
+                  onClick={() => void handleHangUp()}
+                  disabled={!isActiveCall}
+                  className="inline-flex min-h-12 items-center justify-center gap-1.5 rounded-xl bg-rose-600 px-2 py-2 text-xs font-semibold text-white hover:bg-rose-500 disabled:opacity-45 sm:text-sm"
+                >
+                  <PhoneOff className="h-4 w-4" aria-hidden="true" />
+                  <span>End</span>
+                </button>
+              </div>
             </div>
           </form>
         </section>
 
-        {/* Right: Call Status & Keypad */}
-        <section className="mw-card lg:col-span-5 rounded-2xl border border-[var(--mw-border)] bg-[var(--mw-surface)] p-5 space-y-5">
-          <div className="flex items-center justify-between">
-            <h2 className="text-base font-semibold text-slate-100">
-              WebPhone Telemetry & Keypad
-            </h2>
-            <Activity className="h-5 w-5 text-sky-400" aria-hidden="true" />
-          </div>
-
-          <div className="rounded-2xl border border-[var(--mw-border)] bg-[#081020] p-4 space-y-3">
-            <div className="sr-only" aria-live="polite">
-              {`Call status: ${callStatus.replace("_", " ")}. ${statusDetail}`}
-            </div>
-            <div className="flex items-center justify-between">
-              <span className="text-xs uppercase tracking-wider text-slate-400">
-                Session Status
-              </span>
-              {state?.wssConfigured ? (
-                <StatusBadge
-                  variant={
-                    callStatus === "in_call"
-                      ? "success"
-                      : callStatus === "on_hold"
-                        ? "warning"
-                        : callStatus === "failed"
-                          ? "danger"
-                          : callStatus === "ended"
-                            ? "neutral"
-                            : "info"
-                  }
-                  label={callStatus.replace("_", " ").toUpperCase()}
-                />
-              ) : (
-                <span className="inline-flex items-center gap-1.5 text-xs font-medium text-amber-300">
-                  <WifiOff className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>WSS Gateway Missing</span>
-                </span>
-              )}
-            </div>
-
-            <div className="flex items-baseline justify-between gap-2">
-              <p className="text-2xl font-bold font-mono tabular-nums text-slate-50">
-                {formatSeconds(callSeconds)}
+        {/* Line Settings, Plans & Telemetry Column — Collapsible on Mobile, Always Open on Desktop */}
+        <div className="order-2 min-w-0 lg:order-1 lg:col-span-7 space-y-5">
+          <button
+            type="button"
+            onClick={() => setMobileSetupOpen((prev) => !prev)}
+            aria-expanded={mobileSetupOpen}
+            className="flex min-h-12 w-full max-w-full items-center justify-between gap-3 rounded-2xl border border-[var(--mw-border-strong)] bg-[var(--mw-surface)] px-4 py-3 text-left lg:hidden"
+          >
+            <div className="min-w-0 flex-1 overflow-hidden">
+              <p className="text-sm font-semibold text-slate-100">
+                Line Settings, Plans &amp; Telemetry
               </p>
-              {state?.webrtc?.maxCallDurationSeconds && (
-                <span className="inline-flex items-center gap-1 text-[11px] text-slate-400">
-                  <Clock className="h-3 w-3" aria-hidden="true" />
-                  Limit {Math.round(state.webrtc.maxCallDurationSeconds / 60)}m
-                </span>
-              )}
+              <p className="truncate text-xs text-slate-400">
+                SIP #{selectedSipObj?.id ?? "—"} · Plan #{state?.account?.planId ?? "—"} ·{" "}
+                {transportStatus.toUpperCase()} / {registrationStatus.toUpperCase()}
+              </p>
             </div>
-            <p className="text-xs text-slate-300">{statusDetail}</p>
+            {mobileSetupOpen ? (
+              <ChevronUp className="h-5 w-5 shrink-0 text-sky-400" aria-hidden="true" />
+            ) : (
+              <ChevronDown className="h-5 w-5 shrink-0 text-sky-400" aria-hidden="true" />
+            )}
+          </button>
 
-            {/* WebRTC Stack Telemetry Grid */}
-            <div className="grid grid-cols-2 gap-2 border-t border-[var(--mw-border)] pt-3 text-[11px]">
-              <div className="rounded-lg border border-[var(--mw-border)] bg-[#0b1427] p-2">
-                <span className="block text-slate-400">WSS Transport</span>
-                <span
-                  className={`font-semibold ${
-                    transportStatus === "connected"
-                      ? "text-emerald-300"
-                      : transportStatus === "error"
-                        ? "text-rose-300"
-                        : "text-slate-200"
-                  }`}
-                >
-                  {transportStatus.toUpperCase()}
-                </span>
+          <div className={mobileSetupOpen ? "min-w-0 space-y-5" : "hidden min-w-0 space-y-5 lg:block"}>
+            {/* Card 1: SIP Line, Caller ID, Plan & Prefix */}
+            <section className="mw-card min-w-0 rounded-2xl border border-[var(--mw-border)] bg-[var(--mw-surface)] p-4 sm:p-5 space-y-5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-base font-semibold text-slate-100">
+                  Authorized Call Setup
+                </h2>
+                {state?.wssConfigured ? (
+                  <StatusBadge
+                    variant="success"
+                    label={
+                      isSiperbGateway
+                        ? "Siperb Hosted WSS"
+                        : isSelfHostedGateway
+                          ? `WSS Gateway (${gwMode.toUpperCase()})`
+                          : "WSS Gateway Configured"
+                    }
+                  />
+                ) : (
+                  <StatusBadge variant="neutral" label="WSS Gateway Unready" />
+                )}
               </div>
-              <div className="rounded-lg border border-[var(--mw-border)] bg-[#0b1427] p-2">
-                <span className="block text-slate-400">SIP Registration</span>
-                <span
-                  className={`font-semibold ${
-                    registrationStatus === "registered"
-                      ? "text-emerald-300"
-                      : registrationStatus === "failed"
-                        ? "text-rose-300"
-                        : "text-slate-200"
-                  }`}
-                >
-                  {registrationStatus.toUpperCase()}
-                </span>
-              </div>
-              <div className="rounded-lg border border-[var(--mw-border)] bg-[#0b1427] p-2">
-                <span className="block text-slate-400">Microphone</span>
-                <span
-                  className={`font-semibold ${
-                    micStatus === "granted"
-                      ? "text-emerald-300"
-                      : micStatus === "denied" || micStatus === "insecure_context"
-                        ? "text-rose-300"
-                        : "text-amber-200"
-                  }`}
-                >
-                  {micStatus.replace("_", " ").toUpperCase()}
-                </span>
-              </div>
-              <div className="rounded-lg border border-[var(--mw-border)] bg-[#0b1427] p-2">
-                <span className="block text-slate-400">ICE / STUN / TURN</span>
-                <span className="font-semibold text-sky-200">
-                  {iceStatus !== "idle"
-                    ? iceStatus.toUpperCase()
-                    : state?.webrtc?.iceSummary.iceServersCount
-                      ? `${state.webrtc.iceSummary.iceServersCount} Server(s)`
-                      : "None"}
-                </span>
-              </div>
-            </div>
 
-            <div className="flex flex-wrap gap-2 pt-1">
-              <button
-                type="button"
-                onClick={() => void handleCheckMicrophone()}
-                disabled={micStatus === "checking" || isActiveCall}
-                className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[var(--mw-border-strong)] bg-slate-900 px-2.5 py-1 text-xs font-medium text-slate-200 hover:bg-slate-800 disabled:opacity-50"
-              >
-                <Mic className="h-3.5 w-3.5 text-sky-400" aria-hidden="true" />
-                <span>Check Mic</span>
-              </button>
-
-              {registrationStatus === "registered" ? (
-                <button
-                  type="button"
-                  onClick={() => void handleDisconnectGateway()}
-                  disabled={gatewayBusy || isActiveCall}
-                  className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-rose-500/35 bg-rose-950/30 px-2.5 py-1 text-xs font-medium text-rose-200 hover:bg-rose-900/40 disabled:opacity-50"
-                >
-                  <WifiOff className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Disconnect SIP</span>
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => void handleConnectAndRegister()}
-                  disabled={!state?.wssConfigured || gatewayBusy || isActiveCall}
-                  className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-sky-500/35 bg-sky-950/35 px-2.5 py-1 text-xs font-medium text-sky-200 hover:bg-sky-900/45 disabled:opacity-45"
-                >
-                  <Wifi className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>
-                    {gatewayBusy ? "Connecting..." : "Connect & Register"}
-                  </span>
-                </button>
-              )}
-            </div>
-
-            <p className="text-[11px] text-slate-400">{micDetail}</p>
-
-            <p className="border-t border-[var(--mw-border)] pt-2 text-[11px] text-slate-300">
-              Active CID:{" "}
-              {selectedCallerObj ? (
-                <span className="font-mono font-semibold text-sky-300">
-                  {selectedCallerObj.formatted}{" "}
-                  <span className="font-sans font-normal text-slate-200">
-                    ({selectedCallerObj.label})
-                  </span>
-                </span>
-              ) : (
-                <span className="text-amber-300">None permitted</span>
-              )}
-            </p>
-          </div>
-
-          {/* Interactive Dialpad */}
-          <div>
-            <p className="mb-2 text-xs font-medium text-slate-400">
-              Dialpad ({callStatus === "in_call" || callStatus === "on_hold" ? "Live DTMF Mode" : "Phone Digits"})
-            </p>
-            <div className="grid grid-cols-3 gap-2">
-              {DIALPAD_ITEMS.map(({ key, sub }) => {
-                const isDtmfCapable = callStatus === "in_call" || callStatus === "on_hold";
-                const disabled = isDtmfCapable
-                  ? false
-                  : isActiveCall || !/^[0-9]$/.test(key);
-                return (
-                  <button
-                    key={key}
-                    type="button"
-                    disabled={disabled}
-                    onClick={() => void handleKeypadPress(key)}
-                    aria-label={sub ? `Dial ${key} ${sub}` : `Dial ${key}`}
-                    className="flex min-h-12 flex-col items-center justify-center rounded-xl border border-[var(--mw-border)] bg-[#081020] py-1.5 hover:border-blue-500/45 hover:bg-slate-800 disabled:opacity-45"
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div className="min-w-0">
+                  <label
+                    htmlFor={sipSelectId}
+                    className="block truncate text-xs font-medium text-slate-300"
                   >
-                    <span className="text-base font-semibold font-mono text-slate-100 leading-tight">
-                      {key}
-                    </span>
-                    {sub ? (
-                      <span className="text-[9px] tracking-widest text-slate-400">
-                        {sub}
-                      </span>
-                    ) : null}
-                  </button>
-                );
-              })}
-            </div>
-            <div className="mt-2 flex justify-between text-xs text-slate-400">
-              <button
-                type="button"
-                disabled={isActiveCall || !destination}
-                onClick={() => setDestination((prev) => prev.slice(0, -1))}
-                className="rounded-lg px-2 py-1 hover:text-slate-100 disabled:opacity-40"
-              >
-                Backspace
-              </button>
-              <button
-                type="button"
-                disabled={isActiveCall || !destination}
-                onClick={() => {
-                  setDestination("");
-                  setDestError(null);
-                  setRateMatch(null);
-                  setRateCheckedFor(null);
-                }}
-                className="rounded-lg px-2 py-1 hover:text-slate-100 disabled:opacity-40"
-              >
-                Clear
-              </button>
-            </div>
-          </div>
+                    {isSelfHostedGateway
+                      ? "Owned SIP Trunk Account"
+                      : "Owned Dynamic SIP Account"}
+                  </label>
+                  <select
+                    id={sipSelectId}
+                    value={selectedSipId}
+                    onChange={(e) => handleSipAccountChange(e.target.value)}
+                    disabled={selectableSipAccounts.length === 0 || isActiveCall}
+                    className="mw-select mt-1.5 w-full min-w-0 max-w-full truncate text-base sm:text-sm"
+                  >
+                    {selectableSipAccounts.length === 0 ? (
+                      <option value="">No compatible SIP accounts</option>
+                    ) : (
+                      selectableSipAccounts.map((acc) => (
+                        <option key={acc.id} value={String(acc.id)}>
+                          #{acc.id} — {acc.username} ({acc.mode} · {acc.statusLabel})
+                        </option>
+                      ))
+                    )}
+                  </select>
+                </div>
 
-          <div className="flex items-start gap-2 rounded-xl border border-emerald-500/25 bg-emerald-950/20 p-3 text-xs text-emerald-200">
-            <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" aria-hidden="true" />
-            <span>
-              Real calls never simulate success. SpoofWave balance:{" "}
-              <strong className="font-mono">
-                {state?.account ? `$${state.account.balance} USD` : "—"}
-              </strong>
-            </span>
+                <div className="min-w-0">
+                  <div className="flex items-center justify-between gap-2">
+                    <label
+                      htmlFor={callerSelectId}
+                      className="block truncate text-xs font-medium text-slate-300"
+                    >
+                      Outbound Caller ID
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => setManageCallerIdsOpen(true)}
+                      className="shrink-0 whitespace-nowrap text-xs font-semibold text-sky-400 underline underline-offset-2 hover:text-sky-300"
+                    >
+                      Manage Caller IDs
+                    </button>
+                  </div>
+                  <select
+                    id={callerSelectId}
+                    value={selectedCallerObj ? selectedCallerObj.digits : ""}
+                    onChange={(e) => {
+                      setSelectedCallerId(e.target.value);
+                      setEditingCallerName(false);
+                    }}
+                    disabled={permittedCallerIdsForSip.length === 0 || isActiveCall}
+                    className="mw-select mt-1.5 w-full min-w-0 max-w-full truncate font-mono text-base sm:text-sm"
+                  >
+                    {permittedCallerIdsForSip.length === 0 ? (
+                      <option value="">No provider-permitted Caller ID for this SIP</option>
+                    ) : null}
+                    {callerIds.map((entry) => {
+                      const permittedHere = isCallerIdPermittedForSipAccount(
+                        entry,
+                        selectedSipObj,
+                        accountCallerId
+                      );
+                      const tag = entry.spoofwaveVerified
+                        ? "Verified"
+                        : permittedHere
+                          ? "Assigned by SIP account"
+                          : entry.providerAssigned
+                            ? "Other SIP Account"
+                            : entry.sources.includes("env_allowlist")
+                              ? "Allowlist — Assign First"
+                              : "Unverified · Blocked";
+                      return (
+                        <option
+                          key={entry.id}
+                          value={entry.digits}
+                          disabled={!permittedHere}
+                        >
+                          {entry.formatted} — {entry.label} [{tag}]
+                        </option>
+                      );
+                    })}
+                  </select>
+                </div>
+              </div>
+
+              {/* Active Caller ID Banner + Inline Display Name Edit */}
+              <div className="rounded-xl border border-[var(--mw-border-strong)] bg-[#081020] p-3.5 space-y-2.5">
+                {selectedCallerObj ? (
+                  <>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-2 min-w-0">
+                        <span
+                          className="h-2 w-2 rounded-full bg-emerald-400 shrink-0"
+                          aria-hidden="true"
+                        />
+                        <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                          Active Caller ID
+                        </span>
+                        <span className="font-mono text-sm font-bold text-sky-300">
+                          {selectedCallerObj.formatted}
+                        </span>
+                        <span className="text-xs font-semibold text-slate-100 truncate">
+                          ({selectedCallerObj.label})
+                        </span>
+                        <StatusBadge
+                          variant="success"
+                          label={
+                            selectedCallerObj.spoofwaveVerified
+                              ? "Verified by SpoofWave"
+                              : "Assigned by SIP account · No extra verification needed"
+                          }
+                          className="!whitespace-normal text-left max-w-full sm:!whitespace-nowrap"
+                        />
+                      </div>
+
+                      {!editingCallerName && (
+                        <button
+                          type="button"
+                          onClick={openInlineNameEdit}
+                          disabled={isActiveCall}
+                          className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[var(--mw-border-strong)] bg-slate-900 px-3 py-1.5 text-xs font-medium text-sky-300 hover:bg-slate-800 disabled:opacity-50"
+                        >
+                          <Pencil className="h-3 w-3" aria-hidden="true" />
+                          <span>Edit Display Name</span>
+                        </button>
+                      )}
+                    </div>
+
+                    {editingCallerName && (
+                      <div className="flex flex-col gap-2 border-t border-[var(--mw-border)] pt-2.5 sm:flex-row sm:items-end">
+                        <div className="flex-1">
+                          <label
+                            htmlFor={callerNameInputId}
+                            className="block text-[11px] font-medium text-slate-300"
+                          >
+                            Display Name for {selectedCallerObj.formatted}
+                          </label>
+                          <input
+                            ref={callerNameInputRef}
+                            id={callerNameInputId}
+                            type="text"
+                            maxLength={40}
+                            value={callerNameDraft}
+                            onChange={(e) => {
+                              setCallerNameDraft(e.target.value);
+                              if (callerNameError) setCallerNameError(null);
+                            }}
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter") {
+                                e.preventDefault();
+                                if (e.nativeEvent.isComposing || e.keyCode === 229) {
+                                  return;
+                                }
+                                void handleSaveCallerDisplayName();
+                              } else if (e.key === "Escape") {
+                                e.preventDefault();
+                                setEditingCallerName(false);
+                                setCallerNameError(null);
+                              }
+                            }}
+                            aria-invalid={callerNameError ? "true" : "false"}
+                            aria-describedby={callerNameError ? callerNameErrorId : undefined}
+                            placeholder="e.g. Support Desk, Business Line"
+                            className="mw-input mt-1 min-h-11 w-full text-base sm:text-sm"
+                          />
+                          {callerNameError && (
+                            <p
+                              id={callerNameErrorId}
+                              role="alert"
+                              className="mt-1 text-xs text-rose-300"
+                            >
+                              {callerNameError}
+                            </p>
+                          )}
+                        </div>
+                        <div className="flex gap-2">
+                          <button
+                            type="button"
+                            disabled={savingCallerName}
+                            onClick={() => void handleSaveCallerDisplayName()}
+                            className="min-h-11 rounded-lg bg-blue-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-blue-500 disabled:opacity-50"
+                          >
+                            {savingCallerName ? "Saving..." : "Save Name"}
+                          </button>
+                          <button
+                            type="button"
+                            disabled={savingCallerName}
+                            onClick={() => {
+                              setEditingCallerName(false);
+                              setCallerNameError(null);
+                            }}
+                            className="min-h-11 rounded-lg border border-[var(--mw-border-strong)] bg-slate-900 px-3 py-2 text-xs font-medium text-slate-200 hover:bg-slate-800"
+                          >
+                            Cancel
+                          </button>
+                        </div>
+                      </div>
+                    )}
+
+                    <p className="text-[11px] leading-relaxed text-slate-300">
+                      Assigned to SIP #{selectedSipObj?.id ?? "—"} (
+                      {selectedSipObj?.username ?? "—"}) — selected automatically with no
+                      extra MyWave verification needed.{" "}
+                      {!state?.wssConfigured
+                        ? "Dialing stays disabled until a compatible WebRTC WSS gateway (such as Siperb) is provisioned."
+                        : selectedSipObj?.status !== 1
+                          ? "Dialing is disabled while this SIP account is inactive."
+                          : "Gateway WSS registration and Caller ID permissions are ready."}
+                    </p>
+                  </>
+                ) : (
+                  <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                    <p className="text-xs text-amber-200">
+                      No Caller ID is currently assigned on this SIP account. Open{" "}
+                      <strong>Manage Caller IDs</strong> to assign a Caller ID you own to
+                      this SIP account via SpoofWave.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => setManageCallerIdsOpen(true)}
+                      className="min-h-10 shrink-0 rounded-lg border border-sky-500/40 bg-sky-950/35 px-3 py-2 text-xs font-semibold text-sky-200 hover:bg-sky-900/45"
+                    >
+                      Open Manage Caller IDs
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              {/* Plan Selector + Optional 5-Digit Prefix */}
+              <div className="grid grid-cols-1 gap-4 rounded-xl border border-[var(--mw-border)] bg-[#081020] p-4 sm:grid-cols-12 sm:items-end">
+                <div className="min-w-0 sm:col-span-6">
+                  <label
+                    htmlFor={planSelectId}
+                    className="block text-xs font-medium text-slate-300"
+                  >
+                    Billing Plan (Current:{" "}
+                    <span className="text-sky-300">
+                      {state?.account?.planName ?? "—"}
+                    </span>
+                    )
+                  </label>
+                  <select
+                    id={planSelectId}
+                    value={selectedPlanId}
+                    onChange={(e) => setSelectedPlanId(e.target.value)}
+                    disabled={plans.length === 0 || isActiveCall}
+                    className="mw-select mt-1.5 w-full min-w-0 max-w-full truncate text-base sm:text-sm"
+                  >
+                    {plans.map((p) => (
+                      <option key={p.id} value={String(p.id)}>
+                        #{p.id} — {p.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="min-w-0 sm:col-span-2">
+                  <button
+                    type="button"
+                    onClick={() => setPlanConfirmOpen(true)}
+                    disabled={
+                      !selectedPlanId ||
+                      selectedPlanId === String(state?.account?.planId) ||
+                      isActiveCall
+                    }
+                    className="min-h-12 w-full rounded-xl border border-[var(--mw-border-strong)] bg-slate-900 px-3 py-2 text-xs font-semibold text-slate-100 hover:bg-slate-800 disabled:opacity-50"
+                  >
+                    Apply
+                  </button>
+                </div>
+
+                <div className="min-w-0 sm:col-span-4">
+                  <label
+                    htmlFor={planPrefixInputId}
+                    className="block text-[11px] font-medium text-slate-400"
+                  >
+                    Optional 5-Digit Prefix
+                  </label>
+                  <input
+                    id={planPrefixInputId}
+                    type="text"
+                    inputMode="numeric"
+                    size={1}
+                    maxLength={5}
+                    value={planDialPrefix}
+                    onChange={(e) => {
+                      setPlanDialPrefix(e.target.value.replace(/[^0-9]/g, ""));
+                      if (planPrefixError) setPlanPrefixError(null);
+                    }}
+                    aria-invalid={planPrefixError ? "true" : "false"}
+                    aria-describedby={planPrefixError ? planPrefixErrorId : undefined}
+                    placeholder="5 digits"
+                    disabled={isActiveCall}
+                    className="mw-input mt-1.5 min-h-12 w-full min-w-0 font-mono text-base sm:text-sm"
+                  />
+                  {planPrefixError && (
+                    <p id={planPrefixErrorId} className="mt-1 text-xs text-rose-300">
+                      {planPrefixError}
+                    </p>
+                  )}
+                </div>
+              </div>
+            </section>
+
+            {/* Card 2: Detailed WebRTC Signal & Media Telemetry */}
+            <section className="mw-card rounded-2xl border border-[var(--mw-border)] bg-[var(--mw-surface)] p-4 sm:p-5 space-y-4">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Activity className="h-4 w-4 text-sky-400" aria-hidden="true" />
+                  <h2 className="text-base font-semibold text-slate-100">
+                    WebPhone Signal Telemetry
+                  </h2>
+                </div>
+                {state?.webrtc?.maxCallDurationSeconds && (
+                  <span className="inline-flex items-center gap-1 text-xs text-slate-400">
+                    <Clock className="h-3.5 w-3.5" aria-hidden="true" />
+                    Limit {Math.round(state.webrtc.maxCallDurationSeconds / 60)}m
+                  </span>
+                )}
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5 text-xs sm:grid-cols-4">
+                <div className="rounded-xl border border-[var(--mw-border)] bg-[#081020] p-3">
+                  <span className="block text-[11px] text-slate-400">WSS Transport</span>
+                  <span
+                    className={`mt-0.5 block font-semibold ${
+                      transportStatus === "connected"
+                        ? "text-emerald-300"
+                        : transportStatus === "error"
+                          ? "text-rose-300"
+                          : "text-slate-200"
+                    }`}
+                  >
+                    {transportStatus.toUpperCase()}
+                  </span>
+                </div>
+                <div className="rounded-xl border border-[var(--mw-border)] bg-[#081020] p-3">
+                  <span className="block text-[11px] text-slate-400">SIP Registration</span>
+                  <span
+                    className={`mt-0.5 block font-semibold ${
+                      registrationStatus === "registered"
+                        ? "text-emerald-300"
+                        : registrationStatus === "failed"
+                          ? "text-rose-300"
+                          : "text-slate-200"
+                    }`}
+                  >
+                    {registrationStatus.toUpperCase()}
+                  </span>
+                </div>
+                <div className="rounded-xl border border-[var(--mw-border)] bg-[#081020] p-3">
+                  <span className="block text-[11px] text-slate-400">Microphone</span>
+                  <span
+                    className={`mt-0.5 block font-semibold ${
+                      micStatus === "granted"
+                        ? "text-emerald-300"
+                        : micStatus === "denied" || micStatus === "insecure_context"
+                          ? "text-rose-300"
+                          : "text-amber-200"
+                    }`}
+                  >
+                    {micStatus.replace("_", " ").toUpperCase()}
+                  </span>
+                </div>
+                <div className="rounded-xl border border-[var(--mw-border)] bg-[#081020] p-3">
+                  <span className="block text-[11px] text-slate-400">ICE / STUN</span>
+                  <span className="mt-0.5 block font-semibold text-sky-200">
+                    {iceStatus !== "idle"
+                      ? iceStatus.toUpperCase()
+                      : state?.webrtc?.iceSummary.iceServersCount
+                        ? `${state.webrtc.iceSummary.iceServersCount} Server(s)`
+                        : "Default STUN"}
+                  </span>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-500/25 bg-emerald-950/20 p-3 text-xs text-emerald-200">
+                <div className="flex items-start gap-2">
+                  <ShieldCheck
+                    className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400"
+                    aria-hidden="true"
+                  />
+                  <span>
+                    {micDetail} · SpoofWave balance:{" "}
+                    <strong className="font-mono">
+                      {state?.account ? `$${state.account.balance} USD` : "—"}
+                    </strong>
+                  </span>
+                </div>
+                <Link
+                  href="/diagnostics"
+                  className="font-semibold text-sky-300 underline underline-offset-2 hover:text-sky-200"
+                >
+                  Open Diagnostics
+                </Link>
+              </div>
+            </section>
           </div>
-          <audio ref={audioRef} autoPlay className="hidden" />
-        </section>
+        </div>
+        <audio ref={audioRef} autoPlay className="hidden" />
       </div>
 
-      {/* Recent Session Calls & Provider CDR Notice */}
-      <section className="mw-card rounded-2xl border border-[var(--mw-border)] bg-[var(--mw-surface)] p-5 space-y-4">
+      {/* Recent Session Calls & Provider CDR Notice (Stackable Cards on Mobile) */}
+      <section className="mw-card rounded-2xl border border-[var(--mw-border)] bg-[var(--mw-surface)] p-4 sm:p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <History className="h-4 w-4 text-sky-400" aria-hidden="true" />
@@ -2359,35 +2433,35 @@ export default function AuthorizedCallingPage() {
             not expose a REST CDR listing endpoint.
           </p>
         ) : (
-          <div className="overflow-x-auto rounded-xl border border-[var(--mw-border)]">
-            <table className="w-full text-left text-xs">
-              <thead className="bg-[#081020] text-[11px] uppercase tracking-wider text-slate-400">
+          <div className="table-wrapper">
+            <table className="mw-table mw-table-stackable">
+              <thead>
                 <tr>
-                  <th className="px-3 py-2.5">Time</th>
-                  <th className="px-3 py-2.5">Dir</th>
-                  <th className="px-3 py-2.5">Remote Party</th>
-                  <th className="px-3 py-2.5">Caller ID</th>
-                  <th className="px-3 py-2.5">Status</th>
-                  <th className="px-3 py-2.5">Duration</th>
-                  <th className="px-3 py-2.5">Detail</th>
+                  <th>Time</th>
+                  <th>Dir</th>
+                  <th>Remote Party</th>
+                  <th>Caller ID</th>
+                  <th>Status</th>
+                  <th>Duration</th>
+                  <th>Detail</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[var(--mw-border)] text-slate-200">
+              <tbody>
                 {callHistory.map((item) => (
-                  <tr key={item.id} className="hover:bg-slate-900/40">
-                    <td className="whitespace-nowrap px-3 py-2.5 font-mono text-slate-400">
+                  <tr key={item.id}>
+                    <td data-label="Time" className="font-mono text-xs text-slate-400">
                       {new Date(item.startedAt).toLocaleTimeString()}
                     </td>
-                    <td className="whitespace-nowrap px-3 py-2.5 capitalize">
+                    <td data-label="Dir" className="capitalize">
                       {item.direction}
                     </td>
-                    <td className="whitespace-nowrap px-3 py-2.5 font-mono">
+                    <td data-label="Number" className="font-mono">
                       {item.remoteParty}
                     </td>
-                    <td className="whitespace-nowrap px-3 py-2.5 font-mono text-sky-300">
+                    <td data-label="Caller ID" className="font-mono text-sky-300">
                       {item.callerId ?? "—"}
                     </td>
-                    <td className="whitespace-nowrap px-3 py-2.5">
+                    <td data-label="Status">
                       <StatusBadge
                         variant={
                           item.status === "ended" || item.status === "connected"
@@ -2399,10 +2473,12 @@ export default function AuthorizedCallingPage() {
                         label={item.status}
                       />
                     </td>
-                    <td className="whitespace-nowrap px-3 py-2.5 font-mono">
+                    <td data-label="Duration" className="font-mono">
                       {formatSeconds(item.durationSeconds)}
                     </td>
-                    <td className="px-3 py-2.5 text-slate-300">{item.detail}</td>
+                    <td data-label="Detail" className="text-xs text-slate-300">
+                      {item.detail}
+                    </td>
                   </tr>
                 ))}
               </tbody>
