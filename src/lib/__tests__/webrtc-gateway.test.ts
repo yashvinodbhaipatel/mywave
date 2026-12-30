@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { getWebRtcGatewayEnv } from "@/lib/env";
+import { getSpoofWaveSipTrunkConfig, getWebRtcGatewayEnv } from "@/lib/env";
+import { clearSiperbCache } from "@/lib/siperb/client";
 import { clearSpoofWaveCaches } from "@/lib/spoofwave/client";
 import { resetThrottleForTests } from "@/lib/spoofwave/throttle";
 import {
@@ -18,14 +19,22 @@ describe("WebRTC Gateway Config, ICE Servers & Diagnostics", () => {
 
   beforeEach(() => {
     clearSpoofWaveCaches();
+    clearSiperbCache();
     resetThrottleForTests();
     process.env.SPOOFWAVE_API_KEY = "test-portal-key";
     delete process.env.ALLOW_BROWSER_SIP_WS;
     delete process.env.WEBRTC_GATEWAY_MODE;
+    delete process.env.SIPERB_PAT;
+    delete process.env.SIPERB_DEVICE_TOKEN;
+    delete process.env.SIPERB_CONNECTION_NAME;
     delete process.env.WEBRTC_SIP_WSS_URL;
     delete process.env.SPOOFWAVE_SIP_WSS_URL;
     delete process.env.WEBRTC_SIP_DOMAIN;
     delete process.env.SPOOFWAVE_SIP_DOMAIN;
+    delete process.env.SPOOFWAVE_SIP_PORT;
+    delete process.env.SPOOFWAVE_SIP_TRANSPORT;
+    delete process.env.SPOOFWAVE_SIP_USERNAME;
+    delete process.env.SPOOFWAVE_SIP_PASSWORD;
     delete process.env.WEBRTC_SIP_REALM;
     delete process.env.WEBRTC_SIP_USERNAME;
     delete process.env.WEBRTC_SIP_PASSWORD;
@@ -36,10 +45,13 @@ describe("WebRTC Gateway Config, ICE Servers & Diagnostics", () => {
     delete process.env.WEBRTC_TURN_USERNAME;
     delete process.env.WEBRTC_TURN_CREDENTIAL;
     delete process.env.WEBRTC_ICE_SERVERS_JSON;
+    delete process.env.WEBRTC_MAX_CALL_DURATION_SECONDS;
   });
 
   afterEach(() => {
     process.env = { ...originalEnv };
+    clearSiperbCache();
+    vi.unstubAllGlobals();
     vi.restoreAllMocks();
   });
 
@@ -205,5 +217,252 @@ describe("WebRTC Gateway Config, ICE Servers & Diagnostics", () => {
     expect(session.iceServers).toEqual([{ urls: "stun:stun.l.google.com:19302" }]);
     expect(session.extraHeaders).toContain("X-MyWave-SIP-Account: 3112");
     expect(session.extraHeaders).toContain("X-MyWave-CallerID: +917785466995");
+  });
+
+  it("provisions Siperb hosted WebRTC proxy session (webwave + Script device) and builds 8-layer diagnostics", async () => {
+    process.env.MYWAVE_PASSWORD = "owner-password";
+    process.env.SESSION_SECRET = "strong-session-secret-32-chars!!";
+    process.env.ALLOW_BROWSER_SIP_WS = "true";
+    process.env.WEBRTC_GATEWAY_MODE = "siperb";
+    process.env.SIPERB_PAT = "siperb_pat_live_secret_000";
+    process.env.SIPERB_CONNECTION_NAME = "webwave";
+    process.env.SPOOFWAVE_SIP_DOMAIN = "sip.spoofwave.com";
+    process.env.SPOOFWAVE_SIP_PORT = "5060";
+    process.env.SPOOFWAVE_SIP_TRANSPORT = "UDP";
+    process.env.SPOOFWAVE_SIP_USERNAME = "piyushlakkad033gmail";
+    process.env.SPOOFWAVE_SIP_PASSWORD = "SPOOFWAVE_TRUNK_PASSWORD";
+    process.env.WEBRTC_MAX_CALL_DURATION_SECONDS = "1800";
+
+    const trunk = getSpoofWaveSipTrunkConfig();
+    expect(trunk).toMatchObject({
+      provider: "SpoofWave",
+      domain: "sip.spoofwave.com",
+      port: 5060,
+      transport: "UDP",
+      protocol: "SIP",
+      usernameMasked: "pi***il",
+      usernameConfigured: true,
+      passwordConfigured: true,
+      browserUdpSupported: false,
+    });
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input) => {
+        const url = String(input);
+        if (url.includes("spoofwave.com/api/call")) {
+          return new Response(
+            JSON.stringify({
+              success: true,
+              balance: "12.5000",
+              plan_id: 32,
+              plan_name: "Global Special",
+              callerid: "917785466995",
+              selected_sip_account_id: 3112,
+              sip_accounts: [
+                {
+                  id: 3112,
+                  name: "piyushlakkad033gmail",
+                  username: "piyushlakkad033gmail",
+                  password: "SPOOFWAVE_TRUNK_PASSWORD",
+                  callerid: "917785466995",
+                  mode: "dynamic",
+                  host: "dynamic",
+                  status: 1,
+                },
+              ],
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } }
+          );
+        }
+        if (url.endsWith("/Login")) {
+          return new Response(
+            JSON.stringify({ UserId: "uid_siperb", SessionToken: "sid_siperb" }),
+            { status: 200 }
+          );
+        }
+        if (url.endsWith("/Devices")) {
+          return new Response(
+            JSON.stringify([
+              {
+                DeviceToken: "script_dev_1",
+                Platform: "script",
+                RegistrationMode: "Proxy",
+              },
+            ]),
+            { status: 200 }
+          );
+        }
+        if (url.includes("/Devices/script_dev_1/")) {
+          return new Response(
+            JSON.stringify({
+              DeviceToken: "script_dev_1",
+              Platform: "script",
+              RegistrationMode: "Proxy",
+              Settings_json: {
+                SipWssServer: "eu-west-1-sbc-1.siperb.com",
+                SipWebsocketPort: 443,
+                SipServerPath: "/ws",
+                SipUsername: "siperb_proxy_user",
+                SipPassword: "siperb_ephemeral_pw",
+                SipDomain: "eu-west-1.siperb.com",
+                SipContact: "static_contact_siperb",
+                SipJwt: "siperb_jwt_token",
+                RegistrationMode: "Proxy",
+              },
+            }),
+            { status: 200 }
+          );
+        }
+        if (url.includes("/Connections?q=12025550123")) {
+          return new Response(
+            JSON.stringify([
+              {
+                Id: "conn_webwave",
+                Name: "webwave",
+                Type: "OutboundRegistration",
+                DialPattern: "*",
+                Enabled: true,
+                Status: "Registered",
+                RegisterBindingSBC: "eu-west-1-sbc-1.siperb.com",
+                Registration: {
+                  Server: "sip.spoofwave.com",
+                  Port: 5060,
+                  Transport: "UDP",
+                },
+              },
+            ]),
+            { status: 200 }
+          );
+        }
+        return new Response("Not found", { status: 404 });
+      })
+    );
+
+    const session = await provisionWebRtcGatewaySession({
+      sipAccountId: 3112,
+      callerIdDigits: "917785466995",
+      callerDisplayName: "Office Line",
+      destinationDigits: "12025550123",
+    });
+
+    expect(session.gatewayMode).toBe("siperb");
+    expect(session.authStrategy).toBe("siperb_proxy");
+    expect(session.wssUrl).toBe("wss://eu-west-1-sbc-1.siperb.com:443/ws");
+    expect(session.sipDomain).toBe("eu-west-1.siperb.com");
+    expect(session.contactName).toBe("static_contact_siperb");
+    expect(session.maxCallDurationSeconds).toBe(1800);
+    expect(session.password).not.toBe("SPOOFWAVE_TRUNK_PASSWORD");
+    expect(session.registerExtraHeaders).toContain("X-Siperb-Sid: sid_siperb");
+    expect(session.registerExtraHeaders).toContain("X-Siperb-Uid: uid_siperb");
+    expect(session.registerExtraHeaders).toContain("Authorization: Bearer siperb_jwt_token");
+    expect(session.extraHeaders).toEqual(session.registerExtraHeaders);
+    expect(session.matchedConnection).toMatchObject({
+      id: "conn_webwave",
+      name: "webwave",
+      type: "OutboundRegistration",
+      server: "sip.spoofwave.com",
+    });
+    expect(session.iceServers).toEqual([{ urls: "stun:stun.l.google.com:19302" }]);
+
+    const diagnostics = buildWebRtcDiagnostics({
+      providerError: null,
+      overview: {
+        balance: "12.5000",
+        balanceNumber: 12.5,
+        currency: "USD",
+        planId: 32,
+        planName: "Global Special",
+        callerId: "917785466995",
+        selectedSipAccountId: 3112,
+        message: "OK",
+        fetchedAt: "2026-12-30T00:00:00.000Z",
+        authMode: "bearer_api_key",
+        sipAccounts: [
+          {
+            id: 3112,
+            name: "piyushlakkad033gmail",
+            username: "piyushlakkad033gmail",
+            mode: "dynamic",
+            host: "dynamic",
+            status: 1,
+            statusLabel: "Active",
+            callerId: "917785466995",
+            context: "from-internal",
+            codec: "g729,alaw,ulaw",
+            nat: null,
+            qualify: "yes",
+            accountcode: null,
+            maxContacts: 1,
+            allow: "ulaw,alaw",
+            disallow: "all",
+            hasPassword: true,
+            passwordDisplay: "Configured (Hidden)",
+          },
+        ],
+      },
+      siperb: {
+        configured: true,
+        patConfigured: true,
+        deviceTokenConfigured: false,
+        preferredConnectionName: "webwave",
+        apiReachable: true,
+        apiError: null,
+        userIdMasked: "ui***rb",
+        totalDevices: 1,
+        scriptDevicesCount: 1,
+        selectedScriptDevice: {
+          deviceTokenMasked: "sc***_1",
+          platform: "script",
+          description: "MyWave WebPhone",
+          registrationMode: "Proxy",
+          proxyEnabled: true,
+          registered: true,
+          latencyMs: 25,
+        },
+        scriptDeviceRegisterLogCount: 1,
+        scriptDeviceLastRegisterEvent: "REGISTER OK",
+        connectionsCount: 1,
+        targetConnection: {
+          id: "conn_webwave",
+          name: "webwave",
+          type: "OutboundRegistration",
+          dialPattern: "Catch All",
+          weight: 10,
+          enabled: true,
+          registrationServer: "sip.spoofwave.com",
+          registrationPort: 5060,
+          transport: "UDP",
+          sbcHost: "eu-west-1-sbc-1.siperb.com",
+          statusLabel: "Registered",
+          registered: true,
+        },
+        wssUrlMasked: "wss://eu-west-1-sbc-1.siperb.com:443/ws",
+        sipContactPresent: true,
+        hasSipJwt: true,
+      },
+      dnsProbe: {
+        domain: "sip.spoofwave.com",
+        resolvedIps: ["198.51.100.10"],
+        hasSipUdpSrv: true,
+        hasSipWssSrv: false,
+        summary: "Resolved A records without _sip._wss SRV.",
+      },
+    });
+
+    expect(diagnostics.readinessDimensions).toHaveLength(8);
+    expect(diagnostics.readinessDimensions.map((d) => d.id)).toEqual([
+      "mywave_backend",
+      "siperb_api",
+      "siperb_wss",
+      "browser_mic",
+      "spoofwave_registration",
+      "outbound_routing",
+      "media_audio",
+      "actual_call_test",
+    ]);
+    expect(
+      diagnostics.readinessDimensions.find((d) => d.id === "actual_call_test")?.status
+    ).toBe("warn");
   });
 });

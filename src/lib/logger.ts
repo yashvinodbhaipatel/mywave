@@ -15,12 +15,30 @@ const SENSITIVE_KEYS = new Set([
   "webrtc_turn_credential",
   "webrtc_turn_secret",
   "webrtc_auth_shared_secret",
+  "siperb_pat",
+  "sessiontoken",
+  "x-api-key",
+  "x-siperb-sid",
+  "sipjwt",
+  "sip_jwt",
+  "sippassword",
 ]);
+
+const SENSITIVE_KEY_SUFFIX_RE =
+  /(?:password|secret|token|jwt|credential|api_key|_pat)$/i;
+
+function isSensitiveLogKey(key: string): boolean {
+  const lower = key.toLowerCase();
+  return SENSITIVE_KEYS.has(lower) || SENSITIVE_KEY_SUFFIX_RE.test(lower);
+}
 
 function redactString(value: string): string {
   return value
-    .replace(/Bearer\s+[A-Za-z0-9._-]+/gi, "Bearer [REDACTED]")
-    .replace(/(license_key|password|token|secret)=([^&\s]+)/gi, "$1=[REDACTED]");
+    .replace(/Bearer\s+[A-Za-z0-9._~+/-]+=*/gi, "Bearer [REDACTED]")
+    .replace(
+      /(license_key|password|token|secret|X-Siperb-Sid|X-Api-Key)=([^&\s]+)/gi,
+      "$1=[REDACTED]"
+    );
 }
 
 function sanitizeValue(value: unknown, depth = 0): unknown {
@@ -40,7 +58,7 @@ function sanitizeValue(value: unknown, depth = 0): unknown {
   if (typeof value === "object") {
     const out: Record<string, unknown> = {};
     for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
-      if (SENSITIVE_KEYS.has(k.toLowerCase())) {
+      if (isSensitiveLogKey(k)) {
         out[k] = "[REDACTED]";
       } else {
         out[k] = sanitizeValue(v, depth + 1);

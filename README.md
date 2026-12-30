@@ -8,8 +8,8 @@ MyWave is a dark-themed telecommunications operations dashboard built with **Nex
 
 - **Overview (`/`)**: Live USD balance, active billing plan, owned SIP account counts (`dynamic` vs `static_ip`), SpoofWave rate-limit queue & health status, honest Call Statistics notice, quick navigation, and API coverage matrix.
 - **SIP Account Management (`/sip-accounts`)**: Displays owned SIP accounts retrieved via `POST /api/call`, strips raw SIP passwords server-side, supports search/sorting, and switches account billing plans across all 31 live SpoofWave plans (`PATCH /api/sip-accounts`).
-- **Authorized SIP Calling (`/calling`)**: Browser WebRTC SIP.js console (`UserAgent`, `Registerer`, `Inviter`) with explicit WSS transport status, SIP registration status, microphone permission checks, STUN/TURN ICE server configuration, mute/hang-up/DTMF controls, rate check, HLR lookup, and real SIP rejection reporting (never simulates successful calls). Supports both direct provider WSS (if supplied by SpoofWave support) and an independently hosted Asterisk / FreeSWITCH WebRTC gateway.
-- **Connection Diagnostics (`/diagnostics`)**: Inspects live SpoofWave SIP account transport attributes, reports missing WebRTC provider requirements without fabricating URLs, checks STUN/TURN/WSS/microphone readiness interactively, runs a live non-calling SIP `REGISTER` probe, and provides starter Asterisk & FreeSWITCH configuration templates.
+- **Authorized SIP Calling (`/calling`)**: Browser WebRTC `SIP.js` console (`UserAgent`, `Registerer`, `Inviter`, incoming `Invitation`) wired for **Siperb Hosted WebRTC Proxy** (`webwave` connection -> SpoofWave `sip.spoofwave.com:5060` UDP) as well as optional self-hosted Asterisk/FreeSWITCH gateways. Includes country code selector, dialpad (`0–9`, `*`, `#` + live DTMF), Answer/Decline controls, Hold/Resume, Mute/Unmute, timer with duration limit, microphone & registration checks, rate check, HLR lookup, and real session call log (never fakes successful calls).
+- **8-Layer Connection Diagnostics (`/diagnostics`)**: Distinguishes backend readiness, live Siperb API connectivity (`POST /Login`, `Script` devices, `Connections`), Siperb browser WSS provisioning, microphone permission, SpoofWave SIP registration context, outbound routing readiness, WebRTC DTLS-SRTP/codec/ICE readiness, and actual call test verification (never claims calling works based on `REGISTER` alone).
 - **Caller ID Management (`/caller-ids`)**: Assign Caller IDs directly to owned SpoofWave SIP accounts (`POST /api/call`), display `"Assigned by SIP account"` and `"No extra verification needed"` (without falsely claiming independent provider ownership verification), edit display names, and block arbitrary third-party calling without provider confirmation.
 
 ---
@@ -25,7 +25,7 @@ MyWave is a dark-themed telecommunications operations dashboard built with **Nex
 - **Rate Limiting**:
   - **Inbound**: Sliding-window per-IP protection on `/api/auth/login` (8 requests / 15 min) and protected `/api/*` routes.
   - **Outbound (SpoofWave Guard)**: Serialized queue enforcing `>= 450ms` spacing between authenticated SpoofWave requests (protecting against SpoofWave's 3 req/s soft limit and 30-minute timeout) plus automatic HTTP `429` `Retry-After` cooldown tracking.
-- **Safe Logging**: `src/lib/logger.ts` automatically redacts Bearer tokens, passwords, `license_key`, and environment secrets.
+- **Safe Logging**: `src/lib/logger.ts` automatically redacts Bearer tokens, passwords, `SIPERB_PAT`, `X-Siperb-Sid`, `SipJwt`, `SipPassword`, `license_key`, and environment secrets.
 
 ---
 
@@ -67,19 +67,30 @@ Verified directly against `https://docs.spoofwave.com/openapi.yaml` and live end
    - `MYWAVE_PASSWORD`: Your private dashboard password.
    - `SESSION_SECRET`: 32+ character random hex string.
 
-4. **Enable Browser WebRTC Calling (via Self-Hosted Asterisk/FreeSWITCH Gateway or Provider WSS)**:
-   - SpoofWave does not publish direct WebRTC connection details in `openapi.yaml`. To place real WebRTC calls, host an **Asterisk 20+** or **FreeSWITCH** server (on a Linux VPS or Docker host with TLS certificate + Coturn STUN/TURN), inspect the copyable starter templates at **`/diagnostics`**, and add to `.env.local`:
+4. **Enable Zero-VPS Browser WebRTC Calling via Siperb (Recommended Hosted Gateway)**:
+   SpoofWave uses standard UDP SIP (`sip.spoofwave.com:5060`), which web browsers cannot connect to directly. **Siperb** bridges browser `WSS + DTLS-SRTP` WebRTC to your SpoofWave SIP trunk without managing a VPS:
+   - In Siperb Admin Control Panel, verify:
+     1. Your **Outbound Registration** connection (e.g., `webwave`) points to `sip.spoofwave.com:5060` (`UDP`, DNS SRV enabled, e.g., SBC `eu-west-1-sbc-1.siperb.com`, Catch All dial pattern, status `Registered`).
+     2. You have created at least one **`Script` device** (`Platform: script`, `RegistrationMode: Proxy`). Having an `OutboundRegistration` connection alone does not provision browser WSS credentials — the `Script` device supplies `SipWssServer`, `SipUsername`, `SipPassword`, `SipDomain`, static `SipContact`, and `SipJwt`.
+     3. Fund your SpoofWave account (`> $0.00 USD`) before testing paid outbound PSTN calls.
+   - Add to `.env.local`:
      ```env
      ALLOW_BROWSER_SIP_WS=true
-     WEBRTC_GATEWAY_MODE=asterisk
-     WEBRTC_SIP_WSS_URL=wss://pbx.yourdomain.com:8089/ws
-     WEBRTC_SIP_DOMAIN=pbx.yourdomain.com
-     WEBRTC_SIP_USERNAME=mywave-webrtc
-     WEBRTC_SIP_PASSWORD=strong-gateway-password
-     WEBRTC_STUN_URLS=stun:stun.l.google.com:19302
-     WEBRTC_TURN_URL=turns:turn.yourdomain.com:5349?transport=tcp
-     WEBRTC_TURN_SECRET=your-coturn-static-auth-secret
+     WEBRTC_GATEWAY_MODE=siperb
+     SIPERB_PAT=your-siperb-personal-access-token
+     SIPERB_CONNECTION_NAME=webwave
+     # Optional if you have multiple Script devices:
+     # SIPERB_DEVICE_TOKEN=your-script-device-token
+
+     # SpoofWave trunk diagnostics metadata (server-side only):
+     SPOOFWAVE_SIP_DOMAIN=sip.spoofwave.com
+     SPOOFWAVE_SIP_PORT=5060
+     SPOOFWAVE_SIP_TRANSPORT=UDP
+     SPOOFWAVE_SIP_USERNAME=your-spoofwave-sip-username
+     SPOOFWAVE_SIP_PASSWORD=your-spoofwave-sip-password
+     WEBRTC_MAX_CALL_DURATION_SECONDS=3600
      ```
+   - *(Optional Alternative)*: If you later operate a self-hosted **Asterisk 20+** or **FreeSWITCH** WebRTC server with Coturn STUN/TURN, inspect starter templates on `/diagnostics` and set `WEBRTC_GATEWAY_MODE=asterisk` (or `freeswitch`) plus `WEBRTC_SIP_WSS_URL`, `WEBRTC_SIP_DOMAIN`, and gateway credentials.
 
 5. **Run development server & verify diagnostics**:
    ```bash
@@ -96,33 +107,35 @@ Verified directly against `https://docs.spoofwave.com/openapi.yaml` and live end
 
 ---
 
-## GitHub Deployment (`mywave`)
+## GitHub & Vercel Deployment
 
-Ensure `.env.local` is untracked (`.gitignore` excludes `.env*` while keeping `.env.example`):
+> **Security check:** Never commit `.env.local` or any API/SIP secret to GitHub. Verify `.gitignore` excludes `.env*` while keeping `.env.example`.
 
-```bash
-git status
-git add .
-git commit -m "Add WebRTC gateway adapter, STUN/TURN config, and diagnostics"
-git branch -M main
-git push -u origin main
-```
+### Vercel Hosting Architecture (Zero VPS with Siperb)
 
----
+Vercel hosts the Next.js UI and authenticated API routes over HTTPS (`https://<app>.vercel.app`), which satisfies browser secure-context requirements for WebRTC `getUserMedia`. When calling, your browser connects directly via TLS `wss://` to Siperb's SBC (`eu-west-1-sbc-1.siperb.com:443`), which bridges signaling and SRTP/G.711/G.729 media to `sip.spoofwave.com:5060` (`UDP`).
 
-## Vercel Deployment
+### Exact Vercel Environment Variables
 
-> **Architecture note:** Vercel hosts the Next.js UI and authenticated API routes over HTTPS (`https://<app>.vercel.app`), which satisfies Chrome/Safari secure-context requirements for browser microphone access. Because Vercel serverless functions cannot run persistent SIP/RTP media sockets, your **Asterisk or FreeSWITCH WebRTC gateway + Coturn STUN/TURN server** runs separately on a public VPS/Docker host with valid TLS, and the browser connects directly from `/calling` to `wss://<your-gateway>` over TLS.
+Add these in **Vercel Project Settings -> Environment Variables** (never prefix any secret with `NEXT_PUBLIC_`):
 
-1. Go to [vercel.com/new](https://vercel.com/new) and import your `mywave` GitHub repository (Root Directory: `./` or `mywave` if monorepo).
-2. Add **Environment Variables** in Vercel Project Settings (Production & Preview):
-   - Core: `SPOOFWAVE_API_KEY`, `MYWAVE_PASSWORD`, `SESSION_SECRET`, `SESSION_TTL_SECONDS` (optional)
-   - WebRTC Gateway (when using Asterisk/FreeSWITCH or provider WSS):
-     - `ALLOW_BROWSER_SIP_WS=true`
-     - `WEBRTC_GATEWAY_MODE=asterisk` (or `freeswitch` / `spoofwave_wss`)
-     - `WEBRTC_SIP_WSS_URL=wss://...`
-     - `WEBRTC_SIP_DOMAIN=...`
-     - `WEBRTC_SIP_USERNAME=...` and `WEBRTC_SIP_PASSWORD=...` (or `WEBRTC_AUTH_SHARED_SECRET=...`)
-     - `WEBRTC_STUN_URLS=...`
-     - `WEBRTC_TURN_URL=...` and `WEBRTC_TURN_SECRET=...` (recommended over static TURN passwords)
-3. Redeploy after adding/changing environment variables so serverless functions pick up the new configuration, then open `/diagnostics` to verify green checks and run the browser mic/WSS probe.
+| Variable | Required | Description |
+| --- | --- | --- |
+| `SPOOFWAVE_API_KEY` | Yes | SpoofWave API key (`call:read`, `call:write`, `hlr:run`, `hlr:read`). |
+| `MYWAVE_PASSWORD` | Yes | Private single-owner dashboard login password. |
+| `SESSION_SECRET` | Yes | Random 32+ hex secret for HMAC-SHA256 cookies (`mywave_session`, `mywave_caller_ids`). |
+| `SESSION_TTL_SECONDS` | No | Session lifetime in seconds (`300`–`604800`, default `43200`). |
+| `ALLOW_BROWSER_SIP_WS` | Yes | Must be `true` to permit browser WebRTC calling provisioning. |
+| `WEBRTC_GATEWAY_MODE` | Yes | Use `siperb` (recommended zero-VPS hosted gateway) or `auto` / `asterisk` / `freeswitch`. |
+| `SIPERB_PAT` | Yes (Siperb) | Siperb Personal Access Token used server-side for `POST /Login` and Script device provisioning. |
+| `SIPERB_DEVICE_TOKEN` | No | Optional explicit Siperb `Platform="script"` DeviceToken (otherwise auto-selects first Script device). |
+| `SIPERB_CONNECTION_NAME` | No | Siperb outbound connection name to match (`webwave` by default). |
+| `SPOOFWAVE_SIP_DOMAIN` | Recommended | SpoofWave SIP host for trunk diagnostics (`sip.spoofwave.com`). |
+| `SPOOFWAVE_SIP_PORT` | Recommended | SpoofWave SIP port (`5060`). |
+| `SPOOFWAVE_SIP_TRANSPORT` | Recommended | SpoofWave SIP transport (`UDP`). |
+| `SPOOFWAVE_SIP_USERNAME` | Recommended | SpoofWave SIP account username (server-side trunk check only; never sent to browser). |
+| `SPOOFWAVE_SIP_PASSWORD` | Recommended | SpoofWave SIP account password (server-side only; never sent to browser). |
+| `WEBRTC_MAX_CALL_DURATION_SECONDS` | No | Auto-hangup safety cap per browser call (`60`–`14400`, default `3600`). |
+| `WEBRTC_STUN_URLS` / `WEBRTC_TURN_URL` / `WEBRTC_TURN_SECRET` | No | Optional custom STUN/TURN ICE overrides merged with Siperb's ICE config. |
+
+Redeploy after saving Vercel environment variables, sign in on `/login`, open **`/diagnostics`** to check Layers 1–8 and run the live Browser Mic & WSS Probe, then place authorized test calls on **`/calling`**.

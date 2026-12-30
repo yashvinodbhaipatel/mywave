@@ -5,19 +5,26 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   Activity,
+  AlertTriangle,
   CheckCircle2,
+  Clock,
+  History,
   Mic,
   MicOff,
+  Pause,
   Pencil,
   PhoneCall,
+  PhoneIncoming,
   PhoneOff,
+  Play,
   RefreshCw,
+  Server,
   ShieldCheck,
   Stethoscope,
   Wifi,
   WifiOff,
 } from "lucide-react";
-import type { Inviter, Registerer, Session, UserAgent } from "sip.js";
+import type { Invitation, Inviter, Registerer, Session, UserAgent } from "sip.js";
 import { CallerIdManager } from "@/components/CallerIdManager";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { ProviderNotice } from "@/components/ProviderNotice";
@@ -28,6 +35,8 @@ import {
   resolveAutoCallerIdForSipAccount,
   type CallerIdInventoryItem,
 } from "@/lib/caller-id-policy";
+import type { SpoofWaveSipTrunkConfig } from "@/lib/env";
+import type { SafeSiperbDiagnosticsReport } from "@/lib/siperb/types";
 import type {
   AuthorizedCallerIdEntry,
   HlrResponse,
@@ -35,6 +44,11 @@ import type {
   SafeAccountOverview,
   SpoofWavePlan,
 } from "@/lib/spoofwave/types";
+import {
+  composeE164FromCountryAndInput,
+  COUNTRY_DIAL_CODES,
+  splitE164IntoCountryAndLocal,
+} from "@/lib/webrtc/country-codes";
 import type { WebRtcProvisionedSession } from "@/lib/webrtc/gateway-adapter";
 import type { SafeIceConfigSummary } from "@/lib/webrtc/ice";
 import {
@@ -42,6 +56,7 @@ import {
   formatSipResponseError,
   inspectMicrophonePermissionState,
   requestAndVerifyMicrophone,
+  toggleSipSessionHold,
   type MicPermissionStatus,
   type RegistrationStatus,
   type TransportStatus,
@@ -58,7 +73,11 @@ interface SipCallingStateResponse {
     authStrategy: string;
     sipRealm: string | null;
     iceSummary: SafeIceConfigSummary;
+    maxCallDurationSeconds?: number;
+    incomingSupported?: boolean;
   };
+  siperb?: SafeSiperbDiagnosticsReport | null;
+  spoofwaveTrunk?: SpoofWaveSipTrunkConfig | null;
   account: SafeAccountOverview | null;
   authorizedCallerIds: AuthorizedCallerIdEntry[];
   callerIds: CallerIdInventoryItem[];
@@ -75,10 +94,36 @@ type CallLifecycle =
   | "dialing"
   | "ringing"
   | "in_call"
+  | "on_hold"
   | "ended"
   | "failed";
 
-const DIALPAD_KEYS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "*", "0", "#"];
+interface SessionCallLogEntry {
+  id: string;
+  startedAt: string;
+  direction: "outbound" | "inbound";
+  remoteParty: string;
+  callerId: string | null;
+  gatewayLabel: string;
+  status: "connected" | "ended" | "declined" | "failed";
+  durationSeconds: number;
+  detail: string;
+}
+
+const DIALPAD_ITEMS: Array<{ key: string; sub: string }> = [
+  { key: "1", sub: "" },
+  { key: "2", sub: "ABC" },
+  { key: "3", sub: "DEF" },
+  { key: "4", sub: "GHI" },
+  { key: "5", sub: "JKL" },
+  { key: "6", sub: "MNO" },
+  { key: "7", sub: "PQRS" },
+  { key: "8", sub: "TUV" },
+  { key: "9", sub: "WXYZ" },
+  { key: "*", sub: "DTMF" },
+  { key: "0", sub: "+" },
+  { key: "#", sub: "DTMF" },
+];
 
 function formatSeconds(sec: number): string {
   const m = Math.floor(sec / 60);
@@ -94,6 +139,7 @@ export default function AuthorizedCallingPage() {
   const callerSelectId = useId();
   const callerNameInputId = useId();
   const callerNameErrorId = useId();
+  const countrySelectId = useId();
   const destInputId = useId();
   const destErrorId = useId();
 
@@ -102,6 +148,7 @@ export default function AuthorizedCallingPage() {
   const [selectedSipId, setSelectedSipId] = useState<string>("");
   const [selectedPlanId, setSelectedPlanId] = useState<string>("");
   const [selectedCallerId, setSelectedCallerId] = useState<string>("");
+  const [countryDialCode, setCountryDialCode] = useState<string>("91");
   const [destination, setDestination] = useState<string>("");
   const [destError, setDestError] = useState<string | null>(null);
 
@@ -135,6 +182,7 @@ export default function AuthorizedCallingPage() {
   // Real SIP.js WebRTC connection, registration, microphone & call controls
   const [callStatus, setCallStatus] = useState<CallLifecycle>("idle");
   const [statusDetail, setStatusDetail] = useState<string>("Idle");
+  const [callError, setCallError] = useState<string | null>(null);
   const [transportStatus, setTransportStatus] =
     useState<TransportStatus>("disconnected");
   const [registrationStatus, setRegistrationStatus] =
@@ -146,20 +194,39 @@ export default function AuthorizedCallingPage() {
   const [iceStatus, setIceStatus] = useState<string>("idle");
   const [gatewayBusy, setGatewayBusy] = useState(false);
   const [muted, setMuted] = useState(false);
+  const [onHold, setOnHold] = useState(false);
+  const [holdBusy, setHoldBusy] = useState(false);
   const [callSeconds, setCallSeconds] = useState(0);
+  const [incomingCall, setIncomingCall] = useState<{
+    remoteParty: string;
+    displayName: string | null;
+  } | null>(null);
+  const [callHistory, setCallHistory] = useState<SessionCallLogEntry[]>([]);
 
   const audioRef = useRef<HTMLAudioElement>(null);
   const uaRef = useRef<UserAgent | null>(null);
   const registererRef = useRef<Registerer | null>(null);
   const sessionRef = useRef<Session | null>(null);
+  const incomingInviteRef = useRef<Invitation | null>(null);
   const activeGatewaySessionRef = useRef<WebRtcProvisionedSession | null>(null);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const callSecondsRef = useRef<number>(0);
 
   const stopCallTimer = useCallback(() => {
     if (timerRef.current) {
       clearInterval(timerRef.current);
       timerRef.current = null;
     }
+  }, []);
+
+  const appendCallHistory = useCallback((entry: Omit<SessionCallLogEntry, "id">) => {
+    setCallHistory((prev) => [
+      {
+        ...entry,
+        id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      },
+      ...prev.slice(0, 19),
+    ]);
   }, []);
 
   const cleanupSipUa = useCallback(async () => {
@@ -179,10 +246,15 @@ export default function AuthorizedCallingPage() {
     registererRef.current = null;
     uaRef.current = null;
     sessionRef.current = null;
+    incomingInviteRef.current = null;
     activeGatewaySessionRef.current = null;
     if (audioRef.current) {
       audioRef.current.srcObject = null;
     }
+    setIncomingCall(null);
+    setMuted(false);
+    setOnHold(false);
+    setHoldBusy(false);
     setTransportStatus("disconnected");
     setRegistrationStatus("unregistered");
     setIceStatus("idle");
@@ -263,8 +335,9 @@ export default function AuthorizedCallingPage() {
       setState(callJson);
       setPlans(loadedPlans);
 
-      const gwMode = callJson.webrtc?.gatewayMode;
-      const isGw = gwMode === "asterisk" || gwMode === "freeswitch";
+      const modeRaw = callJson.webrtc?.gatewayMode;
+      const isGw =
+        modeRaw === "siperb" || modeRaw === "asterisk" || modeRaw === "freeswitch";
       const poolAccounts = isGw
         ? callJson.account?.sipAccounts ?? []
         : callJson.account?.sipAccounts.filter((a) => a.mode === "dynamic") ?? [];
@@ -287,6 +360,10 @@ export default function AuthorizedCallingPage() {
       });
       if (autoCaller) {
         setSelectedCallerId(autoCaller.digits);
+        const parsedCountry = splitE164IntoCountryAndLocal(autoCaller.formatted);
+        if (parsedCountry && !destination.trim()) {
+          setCountryDialCode(parsedCountry.dialCode);
+        }
       } else {
         setSelectedCallerId("");
       }
@@ -307,8 +384,9 @@ export default function AuthorizedCallingPage() {
         setState(callJson);
         setPlans(loadedPlans);
 
-        const gwMode = callJson.webrtc?.gatewayMode;
-        const isGw = gwMode === "asterisk" || gwMode === "freeswitch";
+        const modeRaw = callJson.webrtc?.gatewayMode;
+        const isGw =
+          modeRaw === "siperb" || modeRaw === "asterisk" || modeRaw === "freeswitch";
         const poolAccounts = isGw
           ? callJson.account?.sipAccounts ?? []
           : callJson.account?.sipAccounts.filter((a) => a.mode === "dynamic") ?? [];
@@ -327,6 +405,10 @@ export default function AuthorizedCallingPage() {
         });
         if (autoCaller) {
           setSelectedCallerId(autoCaller.digits);
+          const parsedCountry = splitE164IntoCountryAndLocal(autoCaller.formatted);
+          if (parsedCountry) {
+            setCountryDialCode(parsedCountry.dialCode);
+          }
         }
       })
       .catch((err) => {
@@ -345,9 +427,8 @@ export default function AuthorizedCallingPage() {
   }, [fetchCallingBundle]);
 
   const normalizeDestDigits = (raw: string): string | null => {
-    const cleaned = raw.trim().replace(/[\s().-]/g, "");
-    const withoutPlus = cleaned.startsWith("+") ? cleaned.slice(1) : cleaned;
-    return /^[1-9][0-9]{6,14}$/.test(withoutPlus) ? withoutPlus : null;
+    const res = composeE164FromCountryAndInput(countryDialCode, raw);
+    return res.valid && res.digits ? res.digits : null;
   };
 
   const handleCheckRate = async () => {
@@ -511,19 +592,193 @@ export default function AuthorizedCallingPage() {
     }
   };
 
+  const handleIncomingInvite = useCallback(
+    (invitation: Invitation) => {
+      const remoteUser = invitation.remoteIdentity?.uri?.user ?? "unknown";
+      const displayName = invitation.remoteIdentity?.displayName ?? null;
+      const formattedRemote = /^[1-9][0-9]{6,14}$/.test(remoteUser)
+        ? `+${remoteUser}`
+        : remoteUser;
+
+      if (sessionRef.current || incomingInviteRef.current) {
+        void invitation.reject({ statusCode: 486, reasonPhrase: "Busy Here" }).catch(() => {});
+        return;
+      }
+
+      incomingInviteRef.current = invitation;
+      setIncomingCall({ remoteParty: formattedRemote, displayName });
+      setStatusDetail(`Incoming call from ${displayName ?? formattedRemote}`);
+
+      void import("sip.js").then(({ SessionState }) => {
+        invitation.stateChange.addListener((newState) => {
+          if (newState === SessionState.Terminated && incomingInviteRef.current === invitation) {
+            incomingInviteRef.current = null;
+            setIncomingCall(null);
+            setStatusDetail("Incoming call cancelled before answer.");
+            appendCallHistory({
+              startedAt: new Date().toISOString(),
+              direction: "inbound",
+              remoteParty: formattedRemote,
+              callerId: activeGatewaySessionRef.current?.callerIdFormatted ?? null,
+              gatewayLabel: activeGatewaySessionRef.current?.gatewayLabel ?? "Siperb Gateway",
+              status: "declined",
+              durationSeconds: 0,
+              detail: "Cancelled or timed out before answer",
+            });
+          }
+        });
+      });
+    },
+    [appendCallHistory]
+  );
+
+  const startActiveTimer = useCallback(
+    (maxSeconds: number, onLimitReached: () => void) => {
+      stopCallTimer();
+      callSecondsRef.current = 0;
+      setCallSeconds(0);
+      timerRef.current = setInterval(() => {
+        callSecondsRef.current += 1;
+        setCallSeconds(callSecondsRef.current);
+        if (callSecondsRef.current >= maxSeconds) {
+          stopCallTimer();
+          onLimitReached();
+        }
+      }, 1000);
+    },
+    [stopCallTimer]
+  );
+
+  const handleAnswerIncoming = async () => {
+    const invitation = incomingInviteRef.current;
+    if (!invitation) return;
+
+    setCallError(null);
+    setCallStatus("checking_mic");
+    setStatusDetail("Checking browser microphone before answering...");
+    const micCheck = await requestAndVerifyMicrophone();
+    if (!micCheck.ok) {
+      setMicStatus(micCheck.status);
+      setMicDetail(micCheck.error);
+      setCallError(micCheck.error);
+      setCallStatus("failed");
+      return;
+    }
+    setMicStatus("granted");
+    setMicDetail(micCheck.detail);
+
+    const { SessionState } = await import("sip.js");
+    const remoteUser = invitation.remoteIdentity?.uri?.user ?? "unknown";
+    const remoteParty = /^[1-9][0-9]{6,14}$/.test(remoteUser)
+      ? `+${remoteUser}`
+      : remoteUser;
+    const gatewayLabel = activeGatewaySessionRef.current?.gatewayLabel ?? "Siperb Gateway";
+    const maxSec = state?.webrtc?.maxCallDurationSeconds ?? 3600;
+    const startedAt = new Date().toISOString();
+
+    incomingInviteRef.current = null;
+    setIncomingCall(null);
+    sessionRef.current = invitation;
+
+    invitation.stateChange.addListener((newState) => {
+      if (newState === SessionState.Established) {
+        setCallStatus("in_call");
+        setStatusDetail(`Connected (Inbound ${remoteParty})`);
+        startActiveTimer(maxSec, () => {
+          setStatusDetail(`Reached ${maxSec}s call limit; disconnecting.`);
+          void handleHangUp();
+        });
+        const sdh = invitation.sessionDescriptionHandler as
+          | {
+              remoteMediaStream?: MediaStream;
+              peerConnection?: RTCPeerConnection;
+            }
+          | undefined;
+        if (sdh?.peerConnection) {
+          setIceStatus(sdh.peerConnection.iceConnectionState);
+          sdh.peerConnection.addEventListener("iceconnectionstatechange", () => {
+            setIceStatus(sdh.peerConnection?.iceConnectionState ?? "unknown");
+          });
+        }
+        if (sdh?.remoteMediaStream && audioRef.current) {
+          audioRef.current.srcObject = sdh.remoteMediaStream;
+          void audioRef.current.play().catch(() => {});
+        }
+      } else if (newState === SessionState.Terminated) {
+        stopCallTimer();
+        sessionRef.current = null;
+        setOnHold(false);
+        setIceStatus("closed");
+        setCallStatus("ended");
+        setStatusDetail("Inbound call ended");
+        appendCallHistory({
+          startedAt,
+          direction: "inbound",
+          remoteParty,
+          callerId: activeGatewaySessionRef.current?.callerIdFormatted ?? null,
+          gatewayLabel,
+          status: "ended",
+          durationSeconds: callSecondsRef.current,
+          detail: "Completed inbound SIP call",
+        });
+      }
+    });
+
+    try {
+      await invitation.accept({
+        sessionDescriptionHandlerOptions: {
+          constraints: { audio: true, video: false },
+        },
+      });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Could not answer incoming call.";
+      setCallError(msg);
+      setCallStatus("failed");
+      setStatusDetail(msg);
+      sessionRef.current = null;
+    }
+  };
+
+  const handleDeclineIncoming = async () => {
+    const invitation = incomingInviteRef.current;
+    if (!invitation) return;
+    const remoteUser = invitation.remoteIdentity?.uri?.user ?? "unknown";
+    const remoteParty = /^[1-9][0-9]{6,14}$/.test(remoteUser)
+      ? `+${remoteUser}`
+      : remoteUser;
+    incomingInviteRef.current = null;
+    setIncomingCall(null);
+    try {
+      await invitation.reject({ statusCode: 486, reasonPhrase: "Busy Here" });
+    } catch {
+      // Ignore reject errors if already cancelled
+    }
+    appendCallHistory({
+      startedAt: new Date().toISOString(),
+      direction: "inbound",
+      remoteParty,
+      callerId: activeGatewaySessionRef.current?.callerIdFormatted ?? null,
+      gatewayLabel: activeGatewaySessionRef.current?.gatewayLabel ?? "Siperb Gateway",
+      status: "declined",
+      durationSeconds: 0,
+      detail: "Declined in MyWave console",
+    });
+  };
+
   const handleConnectAndRegister = async () => {
     if (!state?.wssConfigured) {
       pushToast({
         tone: "error",
         title: "WebRTC gateway unconfigured",
         detail:
-          "Configure a SpoofWave WSS endpoint or self-hosted Asterisk/FreeSWITCH gateway first (see Diagnostics).",
+          "Configure Siperb (SIPERB_PAT + Script device) or a self-hosted Asterisk/FreeSWITCH gateway first (see Diagnostics).",
       });
       return;
     }
     const sipId = Number.parseInt(selectedSipId, 10);
     if (!Number.isInteger(sipId) || sipId < 1) return;
 
+    setCallError(null);
     setGatewayBusy(true);
     setStatusDetail("Connecting to WSS and registering SIP UA...");
     try {
@@ -555,6 +810,7 @@ export default function AuthorizedCallingPage() {
           setRegistrationStatus(st);
           if (detail) setStatusDetail(detail);
         },
+        onIncomingInvite: handleIncomingInvite,
       });
       uaRef.current = userAgent;
       registererRef.current = registerer;
@@ -566,6 +822,7 @@ export default function AuthorizedCallingPage() {
       });
     } catch (err) {
       const msg = err instanceof Error ? err.message : "SIP registration failed.";
+      setCallError(msg);
       setStatusDetail(msg);
       pushToast({
         tone: "error",
@@ -581,6 +838,7 @@ export default function AuthorizedCallingPage() {
   const handleDisconnectGateway = async () => {
     setGatewayBusy(true);
     await cleanupSipUa();
+    setCallError(null);
     setCallStatus("idle");
     setStatusDetail("Disconnected from WSS gateway.");
     setGatewayBusy(false);
@@ -588,11 +846,16 @@ export default function AuthorizedCallingPage() {
 
   const handleStartCall = async (e: React.FormEvent) => {
     e.preventDefault();
-    const digits = normalizeDestDigits(destination);
-    if (!digits) {
-      setDestError("Enter 7-15 international digits with country code.");
+    setCallError(null);
+    const composed = composeE164FromCountryAndInput(countryDialCode, destination);
+    if (!composed.valid || !composed.digits || !composed.formatted) {
+      setDestError(
+        composed.error ?? "Enter a valid phone number with country code."
+      );
       return;
     }
+    const digits = composed.digits;
+    const formattedDest = composed.formatted;
     setDestError(null);
 
     const activeCaller = selectedCallerObj;
@@ -614,7 +877,7 @@ export default function AuthorizedCallingPage() {
         tone: "error",
         title: "SIP-over-WebSocket unavailable",
         detail:
-          "Configure a WSS SIP endpoint or self-hosted Asterisk/FreeSWITCH gateway (see /diagnostics) to enable calling.",
+          "Configure Siperb (SIPERB_PAT + Script device) or a self-hosted Asterisk/FreeSWITCH gateway (see /diagnostics) to enable calling.",
       });
       return;
     }
@@ -637,6 +900,7 @@ export default function AuthorizedCallingPage() {
     if (!micCheck.ok) {
       setMicStatus(micCheck.status);
       setMicDetail(micCheck.error);
+      setCallError(micCheck.error);
       setCallStatus("failed");
       setStatusDetail(micCheck.error);
       pushToast({
@@ -651,8 +915,13 @@ export default function AuthorizedCallingPage() {
 
     setCallStatus("connecting_ws");
     setStatusDetail("Provisioning WebRTC SIP session on server...");
+    callSecondsRef.current = 0;
     setCallSeconds(0);
     setMuted(false);
+    setOnHold(false);
+
+    const startedAt = new Date().toISOString();
+    let activeGatewayLabel = "WebRTC Gateway";
 
     try {
       const res = await fetch("/api/sip-calling", {
@@ -662,6 +931,7 @@ export default function AuthorizedCallingPage() {
           action: "provision_call",
           sip_account_id: sipId,
           caller_id: activeCaller.digits,
+          destination: formattedDest,
         }),
       });
       const json = (await res.json()) as {
@@ -674,6 +944,11 @@ export default function AuthorizedCallingPage() {
       }
 
       const sessionCfg = json.session;
+      activeGatewayLabel = sessionCfg.gatewayLabel;
+      const maxSec =
+        sessionCfg.maxCallDurationSeconds ??
+        state?.webrtc?.maxCallDurationSeconds ??
+        3600;
       const { UserAgent, Inviter, SessionState } = await import("sip.js");
 
       // Re-use already registered UA only if it matches current SIP/gateway session; else reconnect cleanly
@@ -699,6 +974,7 @@ export default function AuthorizedCallingPage() {
             setRegistrationStatus(st);
             if (detail) setStatusDetail(detail);
           },
+          onIncomingInvite: handleIncomingInvite,
         });
         ua = registered.userAgent;
         uaRef.current = registered.userAgent;
@@ -714,11 +990,12 @@ export default function AuthorizedCallingPage() {
       const inviter = new Inviter(ua, targetUri);
       sessionRef.current = inviter;
       let rejectedReason: string | null = null;
+      let wasEstablished = false;
 
       inviter.stateChange.addListener((newState) => {
         if (newState === SessionState.Establishing) {
           setCallStatus("ringing");
-          setStatusDetail(`Ringing +${digits} via ${sessionCfg.gatewayLabel}...`);
+          setStatusDetail(`Ringing ${formattedDest} via ${sessionCfg.gatewayLabel}...`);
           const sdh = inviter.sessionDescriptionHandler as
             | { peerConnection?: RTCPeerConnection }
             | undefined;
@@ -731,12 +1008,13 @@ export default function AuthorizedCallingPage() {
           }
         } else if (newState === SessionState.Established) {
           // Only mark connected when real SIP 200 OK + ACK / Established triggers
+          wasEstablished = true;
           setCallStatus("in_call");
-          setStatusDetail(`Connected to +${digits}`);
-          stopCallTimer();
-          timerRef.current = setInterval(() => {
-            setCallSeconds((prev) => prev + 1);
-          }, 1000);
+          setStatusDetail(`Connected to ${formattedDest}`);
+          startActiveTimer(maxSec, () => {
+            setStatusDetail(`Reached ${maxSec}s call limit; disconnecting.`);
+            void handleHangUp();
+          });
 
           const sdh = inviter.sessionDescriptionHandler as
             | {
@@ -754,19 +1032,43 @@ export default function AuthorizedCallingPage() {
         } else if (newState === SessionState.Terminated) {
           stopCallTimer();
           sessionRef.current = null;
+          setOnHold(false);
           setIceStatus("closed");
           if (rejectedReason) {
             setCallStatus("failed");
+            setCallError(rejectedReason);
             setStatusDetail(rejectedReason);
+            appendCallHistory({
+              startedAt,
+              direction: "outbound",
+              remoteParty: formattedDest,
+              callerId: activeCaller.formatted,
+              gatewayLabel: sessionCfg.gatewayLabel,
+              status: "failed",
+              durationSeconds: 0,
+              detail: rejectedReason,
+            });
           } else {
             setCallStatus("ended");
             setStatusDetail("Call ended");
+            appendCallHistory({
+              startedAt,
+              direction: "outbound",
+              remoteParty: formattedDest,
+              callerId: activeCaller.formatted,
+              gatewayLabel: sessionCfg.gatewayLabel,
+              status: wasEstablished ? "ended" : "declined",
+              durationSeconds: callSecondsRef.current,
+              detail: wasEstablished
+                ? `Connected for ${formatSeconds(callSecondsRef.current)}`
+                : "Cancelled before answer",
+            });
           }
         }
       });
 
       setCallStatus("dialing");
-      setStatusDetail(`Sending SIP INVITE to +${digits}...`);
+      setStatusDetail(`Sending SIP INVITE to ${formattedDest}...`);
       await inviter.invite({
         requestOptions: {
           extraHeaders: sessionCfg.extraHeaders,
@@ -776,19 +1078,20 @@ export default function AuthorizedCallingPage() {
         },
         requestDelegate: {
           onTrying: () => {
-            setStatusDetail(`SIP 100 Trying (+${digits})...`);
+            setStatusDetail(`SIP 100 Trying (${formattedDest})...`);
           },
           onProgress: (response) => {
             setCallStatus("ringing");
             setStatusDetail(
               `SIP ${response.message.statusCode ?? 180} ${
                 response.message.reasonPhrase ?? "Ringing"
-              } (+${digits})...`
+              } (${formattedDest})...`
             );
           },
           onReject: (response) => {
             const msg = formatSipResponseError("Call rejected by SIP server", response);
             rejectedReason = msg;
+            setCallError(msg);
             setCallStatus("failed");
             setStatusDetail(msg);
             pushToast({
@@ -802,14 +1105,25 @@ export default function AuthorizedCallingPage() {
     } catch (err) {
       setCallStatus("failed");
       const msg = err instanceof Error ? err.message : "SIP call failed.";
+      setCallError(msg);
       setStatusDetail(msg);
+      appendCallHistory({
+        startedAt,
+        direction: "outbound",
+        remoteParty: formattedDest,
+        callerId: activeCaller.formatted,
+        gatewayLabel: activeGatewayLabel,
+        status: "failed",
+        durationSeconds: 0,
+        detail: msg,
+      });
       pushToast({ tone: "error", title: "SIP call failed", detail: msg });
       sessionRef.current = null;
     }
   };
 
   const handleKeypadPress = async (key: string) => {
-    if (callStatus === "in_call" && sessionRef.current) {
+    if ((callStatus === "in_call" || callStatus === "on_hold") && sessionRef.current) {
       try {
         await sessionRef.current.info({
           requestOptions: {
@@ -827,6 +1141,7 @@ export default function AuthorizedCallingPage() {
     }
     if (/^[0-9]$/.test(key)) {
       setDestination((prev) => `${prev}${key}`);
+      if (destError) setDestError(null);
     }
   };
 
@@ -838,9 +1153,32 @@ export default function AuthorizedCallingPage() {
     if (tracks.length === 0) return;
     const nextMuted = !muted;
     for (const track of tracks) {
-      track.enabled = !nextMuted;
+      track.enabled = onHold ? false : !nextMuted;
     }
     setMuted(nextMuted);
+  };
+
+  const handleToggleHold = async () => {
+    const active = sessionRef.current;
+    if (!active || (callStatus !== "in_call" && callStatus !== "on_hold")) return;
+    const nextHold = !onHold;
+    setHoldBusy(true);
+    try {
+      await toggleSipSessionHold({
+        session: active,
+        hold: nextHold,
+        keepMuted: muted,
+      });
+      setOnHold(nextHold);
+      setCallStatus(nextHold ? "on_hold" : "in_call");
+      setStatusDetail(nextHold ? "Call placed on hold (SIP re-INVITE)" : "Call resumed");
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Could not toggle call hold.";
+      setCallError(msg);
+      pushToast({ tone: "error", title: "Hold action failed", detail: msg });
+    } finally {
+      setHoldBusy(false);
+    }
   };
 
   const handleHangUp = async () => {
@@ -861,15 +1199,19 @@ export default function AuthorizedCallingPage() {
     } catch {
       // Ignore hang-up race errors
     } finally {
+      stopCallTimer();
+      sessionRef.current = null;
+      setOnHold(false);
       setCallStatus("ended");
       setStatusDetail("Call terminated");
       await cleanupSipUa();
     }
   };
 
+  const gwMode = state?.webrtc?.gatewayMode ?? "disabled";
+  const isSiperbGateway = gwMode === "siperb";
   const isSelfHostedGateway =
-    state?.webrtc?.gatewayMode === "asterisk" ||
-    state?.webrtc?.gatewayMode === "freeswitch";
+    isSiperbGateway || gwMode === "asterisk" || gwMode === "freeswitch";
   const allSipAccounts = state?.account?.sipAccounts ?? [];
   const dynamicAccounts = allSipAccounts.filter((a) => a.mode === "dynamic");
   const selectableSipAccounts = isSelfHostedGateway
@@ -885,7 +1227,8 @@ export default function AuthorizedCallingPage() {
     callStatus === "registering" ||
     callStatus === "dialing" ||
     callStatus === "ringing" ||
-    callStatus === "in_call";
+    callStatus === "in_call" ||
+    callStatus === "on_hold";
 
   const callerIds = state?.callerIds ?? [];
   const permittedCallerIdsForSip = callerIds.filter((c) =>
@@ -1035,11 +1378,152 @@ export default function AuthorizedCallingPage() {
           tone="warning"
           title={state.providerGap.title}
           description={state.providerGap.description}
-          details={[
-            "Missing SpoofWave WebRTC specs: WSS gateway URL, SIP registrar domain/realm, DTLS-SRTP/ICE codec confirmation, STUN/TURN, and temporary token API.",
-            "Resolution: Configure a self-hosted Asterisk/FreeSWITCH WebRTC gateway or wait for SpoofWave support details — inspect live checks on Diagnostics (/diagnostics).",
-          ]}
+          details={
+            isSiperbGateway
+              ? [
+                  "Siperb browser WebRTC requires an enabled Script device (Platform: script, RegistrationMode: Proxy) plus SIPERB_PAT in server environment variables.",
+                  "Check Diagnostics (/diagnostics) to inspect live Siperb Script device provisioning, WSS URL, and OutboundRegistration connection health.",
+                ]
+              : [
+                  "SpoofWave SIP uses standard UDP on sip.spoofwave.com:5060 without native browser WSS.",
+                  "Hosted fix (no VPS): set ALLOW_BROWSER_SIP_WS=true + SIPERB_PAT (Siperb Proxy + webwave OutboundRegistration), or inspect live checks on /diagnostics.",
+                ]
+          }
         />
+      )}
+
+      {/* Hosted Siperb + SpoofWave SIP Trunk Architecture Bar */}
+      {(state?.siperb || state?.spoofwaveTrunk) && (
+        <section className="rounded-2xl border border-[var(--mw-border)] bg-[#081020] p-4">
+          <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+            <div className="flex items-start gap-3">
+              <div className="mt-0.5 rounded-xl border border-sky-500/30 bg-sky-950/35 p-2 text-sky-300">
+                <Server className="h-4 w-4" aria-hidden="true" />
+              </div>
+              <div className="space-y-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-xs font-semibold uppercase tracking-wider text-slate-300">
+                    Hosted VoIP Path
+                  </span>
+                  <StatusBadge
+                    variant={
+                      isSiperbGateway && state?.siperb?.apiReachable
+                        ? state.wssConfigured
+                          ? "success"
+                          : "warning"
+                        : state?.wssConfigured
+                          ? "info"
+                          : "neutral"
+                    }
+                    label={
+                      isSiperbGateway
+                        ? state.wssConfigured
+                          ? `Siperb WSS Proxy (${state.siperb?.targetConnection?.name ?? "webwave"})`
+                          : "Siperb Gateway Partial"
+                        : `SpoofWave ${state?.spoofwaveTrunk?.transport ?? "UDP"} Trunk`
+                    }
+                  />
+                  {state?.account && Number.parseFloat(state.account.balance) <= 0 && (
+                    <StatusBadge
+                      variant="warning"
+                      label="SpoofWave Balance $0.00 (Paid Calls Rejected)"
+                    />
+                  )}
+                </div>
+                <p className="text-xs text-slate-400">
+                  Browser WebRTC (WSS) →{" "}
+                  <span className="font-mono text-slate-200">
+                    {state?.siperb?.targetConnection?.sbcHost ??
+                      state?.siperb?.wssUrlMasked ??
+                      "Siperb SBC Pending"}
+                  </span>{" "}
+                  →{" "}
+                  <span className="font-mono text-slate-200">
+                    {state?.spoofwaveTrunk?.domain ?? "sip.spoofwave.com"}:
+                    {state?.spoofwaveTrunk?.port ?? 5060}{" "}
+                    {state?.spoofwaveTrunk?.transport ?? "UDP"}
+                  </span>
+                  {state?.siperb?.targetConnection
+                    ? ` · Outbound connection "${state.siperb.targetConnection.name}": ${state.siperb.targetConnection.statusLabel}`
+                    : ""}
+                </p>
+              </div>
+            </div>
+
+            <Link
+              href="/diagnostics"
+              className="inline-flex min-h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-sky-500/35 bg-sky-950/30 px-3 py-1.5 text-xs font-semibold text-sky-200 hover:bg-sky-900/40"
+            >
+              <Stethoscope className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>8-Layer Diagnostics</span>
+            </Link>
+          </div>
+        </section>
+      )}
+
+      {/* Incoming Call Notification Banner (when registered UA receives SIP INVITE) */}
+      {incomingCall && (
+        <div
+          role="alert"
+          className="flex flex-col gap-3 rounded-2xl border border-emerald-500/45 bg-emerald-950/40 p-4 sm:flex-row sm:items-center sm:justify-between"
+        >
+          <div className="flex items-center gap-3">
+            <div className="rounded-xl bg-emerald-500/20 p-2.5 text-emerald-300">
+              <PhoneIncoming className="h-5 w-5" aria-hidden="true" />
+            </div>
+            <div>
+              <p className="text-sm font-semibold text-emerald-100">
+                Incoming SIP Call
+              </p>
+              <p className="font-mono text-xs text-emerald-200">
+                {incomingCall.displayName
+                  ? `${incomingCall.displayName} (${incomingCall.remoteParty})`
+                  : incomingCall.remoteParty}
+              </p>
+            </div>
+          </div>
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={() => void handleAnswerIncoming()}
+              className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-500"
+            >
+              <PhoneCall className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Answer</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => void handleDeclineIncoming()}
+              className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-rose-600 px-4 py-2 text-xs font-semibold text-white hover:bg-rose-500"
+            >
+              <PhoneOff className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Decline</span>
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Call Error Banner */}
+      {callError && (
+        <div
+          role="alert"
+          className="flex items-start justify-between gap-3 rounded-2xl border border-rose-500/40 bg-rose-950/35 p-4 text-xs text-rose-100"
+        >
+          <div className="flex items-start gap-2.5">
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-rose-400" aria-hidden="true" />
+            <div>
+              <p className="font-semibold text-rose-100">Call Setup / SIP Error</p>
+              <p className="mt-0.5 text-rose-200">{callError}</p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => setCallError(null)}
+            className="rounded-lg border border-rose-500/35 px-2 py-1 text-[11px] font-medium text-rose-200 hover:bg-rose-900/40"
+          >
+            Dismiss
+          </button>
+        </div>
       )}
 
       <div className="grid gap-6 lg:grid-cols-12">
@@ -1053,13 +1537,15 @@ export default function AuthorizedCallingPage() {
               <StatusBadge
                 variant="success"
                 label={
-                  isSelfHostedGateway
-                    ? `WSS Gateway (${state.webrtc?.gatewayMode?.toUpperCase()})`
-                    : "WSS Gateway Configured"
+                  isSiperbGateway
+                    ? "Siperb Hosted WSS"
+                    : isSelfHostedGateway
+                      ? `WSS Gateway (${gwMode.toUpperCase()})`
+                      : "WSS Gateway Configured"
                 }
               />
             ) : (
-              <StatusBadge variant="neutral" label="WSS Undocumented" />
+              <StatusBadge variant="neutral" label="WSS Gateway Unready" />
             )}
           </div>
 
@@ -1279,10 +1765,10 @@ export default function AuthorizedCallingPage() {
                     {selectedSipObj?.username ?? "—"}) — selected automatically with
                     no extra MyWave verification needed.{" "}
                     {!state?.wssConfigured
-                      ? "Dialing stays disabled until SpoofWave supports/documents a WSS SIP gateway."
+                      ? "Dialing stays disabled until a compatible WebRTC WSS gateway (such as Siperb) is provisioned."
                       : selectedSipObj?.status !== 1
                         ? "Dialing is disabled while this SIP account is inactive."
-                        : "Provider SIP gateway and Caller ID permissions are ready."}
+                        : "Gateway WSS registration and Caller ID permissions are ready."}
                   </p>
                 </>
               ) : (
@@ -1346,41 +1832,72 @@ export default function AuthorizedCallingPage() {
               </div>
             </div>
 
-            <div>
-              <label
-                htmlFor={destInputId}
-                className="block text-xs font-medium text-slate-300"
-              >
-                Authorized Destination Number (E.164 with country code){" "}
-                <span aria-hidden="true" className="text-sky-400">
-                  *
+            <div className="space-y-1.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <label
+                  htmlFor={destInputId}
+                  className="block text-xs font-medium text-slate-300"
+                >
+                  Authorized Destination Number{" "}
+                  <span aria-hidden="true" className="text-sky-400">
+                    *
+                  </span>
+                </label>
+                <span className="text-[11px] text-slate-400">
+                  Select country code for local digits, or enter +E.164 directly
                 </span>
-              </label>
-              <div className="mt-1.5 flex flex-col gap-2 sm:flex-row">
-                <input
-                  id={destInputId}
-                  type="tel"
-                  inputMode="tel"
-                  required
-                  pattern="^\+?[1-9][0-9]{6,14}$"
-                  value={destination}
-                  onChange={(e) => {
-                    setDestination(e.target.value);
-                    if (destError) setDestError(null);
-                  }}
-                  aria-invalid={destError ? "true" : "false"}
-                  aria-describedby={destError ? destErrorId : undefined}
-                  placeholder="+12025550123"
-                  disabled={isActiveCall}
-                  className={`mw-input flex-1 font-mono ${
-                    destError ? "user-invalid-fallback" : ""
-                  }`}
-                />
+              </div>
+              <div className="grid gap-2 sm:grid-cols-12">
+                <div className="sm:col-span-5 min-w-0">
+                  <label htmlFor={countrySelectId} className="sr-only">
+                    Destination Country Code
+                  </label>
+                  <select
+                    id={countrySelectId}
+                    value={countryDialCode}
+                    onChange={(e) => {
+                      setCountryDialCode(e.target.value);
+                      if (destError) setDestError(null);
+                    }}
+                    disabled={isActiveCall}
+                    className="mw-select min-h-12 w-full min-w-0 text-xs"
+                  >
+                    {COUNTRY_DIAL_CODES.map((c) => (
+                      <option key={`${c.iso}-${c.dialCode}`} value={c.dialCode}>
+                        {c.iso} (+{c.dialCode}) — {c.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="sm:col-span-7 min-w-0">
+                  <input
+                    id={destInputId}
+                    type="tel"
+                    inputMode="tel"
+                    value={destination}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setDestination(val);
+                      if (destError) setDestError(null);
+                      const matched = splitE164IntoCountryAndLocal(val);
+                      if (matched) setCountryDialCode(matched.dialCode);
+                    }}
+                    aria-invalid={destError ? "true" : "false"}
+                    aria-describedby={destError ? destErrorId : undefined}
+                    placeholder="2025550123 or +12025550123"
+                    disabled={isActiveCall}
+                    className={`mw-input min-h-12 w-full min-w-0 font-mono ${
+                      destError ? "user-invalid-fallback" : ""
+                    }`}
+                  />
+                </div>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
                   onClick={() => void handleCheckRate()}
                   disabled={rateLoading || !destination.trim()}
-                  className="min-h-12 rounded-xl border border-[var(--mw-border-strong)] bg-slate-900 px-4 py-2 text-xs font-semibold text-slate-100 hover:bg-slate-800 disabled:opacity-50"
+                  className="min-h-10 rounded-xl border border-[var(--mw-border-strong)] bg-slate-900 px-3.5 py-2 text-xs font-semibold text-slate-100 hover:bg-slate-800 disabled:opacity-50"
                 >
                   {rateLoading ? "Checking..." : "Check Rate"}
                 </button>
@@ -1388,13 +1905,13 @@ export default function AuthorizedCallingPage() {
                   type="button"
                   onClick={() => setHlrConfirmOpen(true)}
                   disabled={!destination.trim() || hlrBusy}
-                  className="min-h-12 rounded-xl border border-sky-500/35 bg-sky-950/35 px-4 py-2 text-xs font-semibold text-sky-200 hover:bg-sky-900/40 disabled:opacity-50"
+                  className="min-h-10 rounded-xl border border-sky-500/35 bg-sky-950/35 px-3.5 py-2 text-xs font-semibold text-sky-200 hover:bg-sky-900/40 disabled:opacity-50"
                 >
                   HLR Check ($0.01)
                 </button>
               </div>
               {destError && (
-                <p id={destErrorId} className="mt-1.5 text-xs text-rose-300">
+                <p id={destErrorId} className="mt-1 text-xs text-rose-300">
                   {destError}
                 </p>
               )}
@@ -1441,8 +1958,8 @@ export default function AuthorizedCallingPage() {
               </div>
             )}
 
-            {/* Dial / Mute / Hang-up Controls */}
-            <div className="flex flex-wrap gap-3 pt-2">
+            {/* Dial / Hold / Mute / Hang-up Controls */}
+            <div className="flex flex-wrap gap-2.5 pt-2">
               <button
                 type="submit"
                 disabled={
@@ -1453,23 +1970,44 @@ export default function AuthorizedCallingPage() {
                 <PhoneCall className="h-4 w-4" aria-hidden="true" />
                 <span>
                   {!state?.wssConfigured
-                    ? "Dial Disabled (No Provider WSS)"
+                    ? isSiperbGateway
+                      ? "Dial Disabled (Complete Siperb Setup)"
+                      : "Dial Disabled (No WSS Gateway)"
                     : !selectedSipObj
-                      ? "Dial Disabled (No Dynamic SIP)"
+                      ? "Dial Disabled (Select SIP Account)"
                       : selectedSipObj.status !== 1
                         ? "Dial Disabled (SIP Inactive)"
                         : !callerPermittedForCall
                           ? "Dial Blocked (Caller ID Not Permitted)"
                           : isActiveCall
-                            ? "Call Active"
-                            : "Place SIP Call"}
+                            ? onHold
+                              ? "Call On Hold"
+                              : "Call Active"
+                            : "Place Call"}
                 </span>
               </button>
 
               <button
                 type="button"
+                onClick={() => void handleToggleHold()}
+                disabled={
+                  (callStatus !== "in_call" && callStatus !== "on_hold") || holdBusy
+                }
+                aria-pressed={onHold}
+                className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-[var(--mw-border-strong)] bg-slate-900 px-4 py-2.5 text-sm font-medium text-slate-100 hover:bg-slate-800 disabled:opacity-45"
+              >
+                {onHold ? (
+                  <Play className="h-4 w-4 text-emerald-400" aria-hidden="true" />
+                ) : (
+                  <Pause className="h-4 w-4 text-amber-400" aria-hidden="true" />
+                )}
+                <span>{onHold ? "Resume" : "Hold"}</span>
+              </button>
+
+              <button
+                type="button"
                 onClick={handleToggleMute}
-                disabled={callStatus !== "in_call"}
+                disabled={callStatus !== "in_call" && callStatus !== "on_hold"}
                 aria-pressed={muted}
                 className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-[var(--mw-border-strong)] bg-slate-900 px-4 py-2.5 text-sm font-medium text-slate-100 hover:bg-slate-800 disabled:opacity-45"
               >
@@ -1504,6 +2042,9 @@ export default function AuthorizedCallingPage() {
           </div>
 
           <div className="rounded-2xl border border-[var(--mw-border)] bg-[#081020] p-4 space-y-3">
+            <div className="sr-only" aria-live="polite">
+              {`Call status: ${callStatus.replace("_", " ")}. ${statusDetail}`}
+            </div>
             <div className="flex items-center justify-between">
               <span className="text-xs uppercase tracking-wider text-slate-400">
                 Session Status
@@ -1513,9 +2054,13 @@ export default function AuthorizedCallingPage() {
                   variant={
                     callStatus === "in_call"
                       ? "success"
-                      : callStatus === "failed"
-                        ? "danger"
-                        : "info"
+                      : callStatus === "on_hold"
+                        ? "warning"
+                        : callStatus === "failed"
+                          ? "danger"
+                          : callStatus === "ended"
+                            ? "neutral"
+                            : "info"
                   }
                   label={callStatus.replace("_", " ").toUpperCase()}
                 />
@@ -1527,9 +2072,17 @@ export default function AuthorizedCallingPage() {
               )}
             </div>
 
-            <p className="text-2xl font-bold font-mono tabular-nums text-slate-50">
-              {formatSeconds(callSeconds)}
-            </p>
+            <div className="flex items-baseline justify-between gap-2">
+              <p className="text-2xl font-bold font-mono tabular-nums text-slate-50">
+                {formatSeconds(callSeconds)}
+              </p>
+              {state?.webrtc?.maxCallDurationSeconds && (
+                <span className="inline-flex items-center gap-1 text-[11px] text-slate-400">
+                  <Clock className="h-3 w-3" aria-hidden="true" />
+                  Limit {Math.round(state.webrtc.maxCallDurationSeconds / 60)}m
+                </span>
+              )}
+            </div>
             <p className="text-xs text-slate-300">{statusDetail}</p>
 
             {/* WebRTC Stack Telemetry Grid */}
@@ -1644,23 +2197,31 @@ export default function AuthorizedCallingPage() {
           {/* Interactive Dialpad */}
           <div>
             <p className="mb-2 text-xs font-medium text-slate-400">
-              Keypad Input (E.164 Digits)
+              Dialpad ({callStatus === "in_call" || callStatus === "on_hold" ? "Live DTMF Mode" : "Phone Digits"})
             </p>
             <div className="grid grid-cols-3 gap-2">
-              {DIALPAD_KEYS.map((key) => {
-                const disabled =
-                  callStatus === "in_call"
-                    ? false
-                    : isActiveCall || !/^[0-9]$/.test(key);
+              {DIALPAD_ITEMS.map(({ key, sub }) => {
+                const isDtmfCapable = callStatus === "in_call" || callStatus === "on_hold";
+                const disabled = isDtmfCapable
+                  ? false
+                  : isActiveCall || !/^[0-9]$/.test(key);
                 return (
                   <button
                     key={key}
                     type="button"
                     disabled={disabled}
                     onClick={() => void handleKeypadPress(key)}
-                    className="min-h-12 rounded-xl border border-[var(--mw-border)] bg-[#081020] text-base font-semibold font-mono text-slate-100 hover:border-blue-500/45 hover:bg-slate-800 disabled:opacity-45"
+                    aria-label={sub ? `Dial ${key} ${sub}` : `Dial ${key}`}
+                    className="flex min-h-12 flex-col items-center justify-center rounded-xl border border-[var(--mw-border)] bg-[#081020] py-1.5 hover:border-blue-500/45 hover:bg-slate-800 disabled:opacity-45"
                   >
-                    {key}
+                    <span className="text-base font-semibold font-mono text-slate-100 leading-tight">
+                      {key}
+                    </span>
+                    {sub ? (
+                      <span className="text-[9px] tracking-widest text-slate-400">
+                        {sub}
+                      </span>
+                    ) : null}
                   </button>
                 );
               })}
@@ -1679,6 +2240,7 @@ export default function AuthorizedCallingPage() {
                 disabled={isActiveCall || !destination}
                 onClick={() => {
                   setDestination("");
+                  setDestError(null);
                   setRateMatch(null);
                   setRateCheckedFor(null);
                 }}
@@ -1702,6 +2264,82 @@ export default function AuthorizedCallingPage() {
         </section>
       </div>
 
+      {/* Recent Session Calls & Provider CDR Notice */}
+      <section className="mw-card rounded-2xl border border-[var(--mw-border)] bg-[var(--mw-surface)] p-5 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <History className="h-4 w-4 text-sky-400" aria-hidden="true" />
+            <h2 className="text-base font-semibold text-slate-100">
+              Recent Browser Session Calls
+            </h2>
+          </div>
+          <Link
+            href="/call-history"
+            className="text-xs font-semibold text-sky-400 underline underline-offset-2 hover:text-sky-300"
+          >
+            Provider Call History (/call-history)
+          </Link>
+        </div>
+
+        {callHistory.length === 0 ? (
+          <p className="rounded-xl border border-[var(--mw-border)] bg-[#081020] p-4 text-xs text-slate-400">
+            No WebRTC calls placed in this browser session yet. Live SIP call attempts (with
+            actual SIP status codes and duration) appear here automatically — SpoofWave does
+            not expose a REST CDR listing endpoint.
+          </p>
+        ) : (
+          <div className="overflow-x-auto rounded-xl border border-[var(--mw-border)]">
+            <table className="w-full text-left text-xs">
+              <thead className="bg-[#081020] text-[11px] uppercase tracking-wider text-slate-400">
+                <tr>
+                  <th className="px-3 py-2.5">Time</th>
+                  <th className="px-3 py-2.5">Dir</th>
+                  <th className="px-3 py-2.5">Remote Party</th>
+                  <th className="px-3 py-2.5">Caller ID</th>
+                  <th className="px-3 py-2.5">Status</th>
+                  <th className="px-3 py-2.5">Duration</th>
+                  <th className="px-3 py-2.5">Detail</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[var(--mw-border)] text-slate-200">
+                {callHistory.map((item) => (
+                  <tr key={item.id} className="hover:bg-slate-900/40">
+                    <td className="whitespace-nowrap px-3 py-2.5 font-mono text-slate-400">
+                      {new Date(item.startedAt).toLocaleTimeString()}
+                    </td>
+                    <td className="whitespace-nowrap px-3 py-2.5 capitalize">
+                      {item.direction}
+                    </td>
+                    <td className="whitespace-nowrap px-3 py-2.5 font-mono">
+                      {item.remoteParty}
+                    </td>
+                    <td className="whitespace-nowrap px-3 py-2.5 font-mono text-sky-300">
+                      {item.callerId ?? "—"}
+                    </td>
+                    <td className="whitespace-nowrap px-3 py-2.5">
+                      <StatusBadge
+                        variant={
+                          item.status === "ended" || item.status === "connected"
+                            ? "success"
+                            : item.status === "failed"
+                              ? "danger"
+                              : "warning"
+                        }
+                        label={item.status}
+                      />
+                    </td>
+                    <td className="whitespace-nowrap px-3 py-2.5 font-mono">
+                      {formatSeconds(item.durationSeconds)}
+                    </td>
+                    <td className="px-3 py-2.5 text-slate-300">{item.detail}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+
       <dialog
         ref={manageDialogRef}
         aria-label="Manage Caller IDs"
@@ -1717,8 +2355,11 @@ export default function AuthorizedCallingPage() {
                   if (!prev) return prev;
                   const resolvedAccount =
                     nextAccount !== undefined ? nextAccount : prev.account;
-                  const gwMode = prev.webrtc?.gatewayMode;
-                  const isGw = gwMode === "asterisk" || gwMode === "freeswitch";
+                  const nextGwMode = prev.webrtc?.gatewayMode;
+                  const isGw =
+                    nextGwMode === "siperb" ||
+                    nextGwMode === "asterisk" ||
+                    nextGwMode === "freeswitch";
                   const nextPool = isGw
                     ? resolvedAccount?.sipAccounts ?? []
                     : resolvedAccount?.sipAccounts.filter(

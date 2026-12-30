@@ -1,8 +1,17 @@
 import { guardProtectedRoute, jsonNoStore } from "@/lib/api-response";
-import { getEnvConfigStatus } from "@/lib/env";
+import {
+  getEnvConfigStatus,
+  getSpoofWaveSipTrunkConfig,
+  getWebRtcGatewayEnv,
+} from "@/lib/env";
+import { inspectSiperbDiagnostics, provisionSiperbBrowserSession } from "@/lib/siperb/client";
 import { fetchCallAccount } from "@/lib/spoofwave/client";
 import type { SafeAccountOverview } from "@/lib/spoofwave/types";
-import { buildWebRtcDiagnostics } from "@/lib/webrtc/gateway-adapter";
+import {
+  buildWebRtcDiagnostics,
+  inspectSipDomainDns,
+} from "@/lib/webrtc/gateway-adapter";
+import { getWebRtcIceTimeoutMs, provisionWebRtcIceServers } from "@/lib/webrtc/ice";
 
 export async function GET(request: Request) {
   const guard = await guardProtectedRoute(request, {
@@ -14,8 +23,12 @@ export async function GET(request: Request) {
   const forceRefresh = url.searchParams.get("refresh") === "1";
 
   const envStatus = getEnvConfigStatus();
+  const trunk = getSpoofWaveSipTrunkConfig();
   let overview: SafeAccountOverview | null = null;
   let providerError: string | null = null;
+
+  const dnsProbePromise = inspectSipDomainDns(trunk.domain);
+  const siperbPromise = inspectSiperbDiagnostics();
 
   if (!envStatus.readyForProvider) {
     providerError =
@@ -32,10 +45,52 @@ export async function GET(request: Request) {
     }
   }
 
-  const diagnostics = buildWebRtcDiagnostics({ overview, providerError });
+  const [dnsProbe, siperb] = await Promise.all([dnsProbePromise, siperbPromise]);
+  const diagnostics = buildWebRtcDiagnostics({
+    overview,
+    providerError,
+    dnsProbe,
+    siperb,
+  });
 
   return jsonNoStore({
     success: true,
     diagnostics,
+  });
+}
+
+export async function POST(request: Request) {
+  const guard = await guardProtectedRoute(request, {
+    requireCsrf: true,
+    rateLimitKey: "calling-diagnostics-probe",
+    rateLimitMax: 20,
+  });
+  if (!guard.ok) return guard.response;
+
+  const gw = getWebRtcGatewayEnv();
+  const iceServers = [...provisionWebRtcIceServers("diag_probe")];
+
+  if (gw.mode === "siperb") {
+    try {
+      const siperbSession = await provisionSiperbBrowserSession();
+      for (const s of siperbSession.iceServers) {
+        iceServers.push({
+          urls: s.urls,
+          username: s.username,
+          credential: s.credential,
+        });
+      }
+    } catch {
+      // Fallback below if Siperb Script device is not ready yet
+    }
+    if (iceServers.length === 0) {
+      iceServers.push({ urls: "stun:stun.l.google.com:19302" });
+    }
+  }
+
+  return jsonNoStore({
+    success: true,
+    iceServers,
+    iceGatheringTimeoutMs: getWebRtcIceTimeoutMs(),
   });
 }

@@ -27,14 +27,22 @@ import type {
 import {
   connectAndRegisterSipUa,
   inspectMicrophonePermissionState,
+  inspectWebRtcMediaCapabilities,
+  probeBrowserIceCandidates,
   requestAndVerifyMicrophone,
+  type WebRtcMediaCapabilitiesReport,
 } from "@/lib/webrtc/sip-browser";
 
 interface BrowserProbeResult {
   secureContext: boolean;
   webrtcSupported: boolean;
+  dtlsSrtpSupported: boolean;
+  opusSupported: boolean;
+  audioCodecs: string[];
   micStatus: string;
   micDetail: string;
+  iceProbeStatus: "not_run" | "running" | "pass" | "warn" | "fail";
+  iceProbeDetail: string;
   wssProbeStatus: "not_run" | "skipped" | "running" | "pass" | "fail";
   wssProbeDetail: string;
 }
@@ -54,8 +62,13 @@ export default function DiagnosticsPage() {
   const [probe, setProbe] = useState<BrowserProbeResult>({
     secureContext: true,
     webrtcSupported: true,
+    dtlsSrtpSupported: true,
+    opusSupported: true,
+    audioCodecs: [],
     micStatus: "unknown",
     micDetail: "Not checked yet.",
+    iceProbeStatus: "not_run",
+    iceProbeDetail: "Run probe to test RTCPeerConnection ICE/STUN/TURN gathering.",
     wssProbeStatus: "not_run",
     wssProbeDetail: "Run probe to test browser microphone, WebRTC APIs, and SIP WSS registration.",
   });
@@ -116,12 +129,16 @@ export default function DiagnosticsPage() {
       });
 
     if (typeof window !== "undefined") {
+      const mediaCaps: WebRtcMediaCapabilitiesReport = inspectWebRtcMediaCapabilities();
       void inspectMicrophonePermissionState().then((mic) => {
         if (!active) return;
         setProbe((prev) => ({
           ...prev,
-          secureContext: window.isSecureContext,
-          webrtcSupported: typeof window.RTCPeerConnection === "function",
+          secureContext: mediaCaps.secureContext,
+          webrtcSupported: mediaCaps.rtcPeerConnection,
+          dtlsSrtpSupported: mediaCaps.dtlsSrtpSupported,
+          opusSupported: mediaCaps.opusSupported,
+          audioCodecs: mediaCaps.audioCodecs,
           micStatus: mic.status,
           micDetail: mic.detail,
         }));
@@ -135,33 +152,67 @@ export default function DiagnosticsPage() {
 
   const handleRunBrowserProbe = async () => {
     if (typeof window === "undefined") return;
-    const isSecure = window.isSecureContext;
-    const hasRtc = typeof window.RTCPeerConnection === "function";
+    const mediaCaps = inspectWebRtcMediaCapabilities();
 
     setProbe((prev) => ({
       ...prev,
-      secureContext: isSecure,
-      webrtcSupported: hasRtc,
+      secureContext: mediaCaps.secureContext,
+      webrtcSupported: mediaCaps.rtcPeerConnection,
+      dtlsSrtpSupported: mediaCaps.dtlsSrtpSupported,
+      opusSupported: mediaCaps.opusSupported,
+      audioCodecs: mediaCaps.audioCodecs,
       micStatus: "checking",
+      iceProbeStatus: "running",
+      iceProbeDetail: "Gathering browser WebRTC ICE candidates...",
       wssProbeStatus: report?.readyForRegistration ? "running" : "skipped",
       wssProbeDetail: report?.readyForRegistration
         ? "Provisioning session & testing WSS + SIP REGISTER handshake..."
-        : "Skipped WSS registration test because gateway environment variables are incomplete.",
+        : "Skipped WSS registration test because gateway/Siperb configuration is incomplete.",
     }));
 
-    const micRes = await requestAndVerifyMicrophone();
+    let iceServersForProbe: RTCIceServer[] = [];
+    let iceTimeoutMs = 3500;
+    try {
+      const iceRes = await fetch("/api/calling/diagnostics", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+      });
+      if (iceRes.ok) {
+        const iceJson = (await iceRes.json()) as {
+          iceServers?: RTCIceServer[];
+          iceGatheringTimeoutMs?: number;
+        };
+        iceServersForProbe = iceJson.iceServers ?? [];
+        iceTimeoutMs = iceJson.iceGatheringTimeoutMs ?? 3500;
+      }
+    } catch {
+      // Fallback to empty list if POST fails
+    }
+
+    const [micRes, iceProbeRes] = await Promise.all([
+      requestAndVerifyMicrophone(),
+      probeBrowserIceCandidates({
+        iceServers: iceServersForProbe,
+        timeoutMs: iceTimeoutMs,
+      }),
+    ]);
     const micStatus = micRes.ok ? "granted" : micRes.status;
     const micDetail = micRes.ok ? micRes.detail : micRes.error;
 
     if (!report?.readyForRegistration || !report.sipAccounts[0]) {
       setProbe({
-        secureContext: isSecure,
-        webrtcSupported: hasRtc,
+        secureContext: mediaCaps.secureContext,
+        webrtcSupported: mediaCaps.rtcPeerConnection,
+        dtlsSrtpSupported: mediaCaps.dtlsSrtpSupported,
+        opusSupported: mediaCaps.opusSupported,
+        audioCodecs: mediaCaps.audioCodecs,
         micStatus,
         micDetail,
+        iceProbeStatus: iceProbeRes.status,
+        iceProbeDetail: iceProbeRes.detail,
         wssProbeStatus: "skipped",
         wssProbeDetail:
-          "Skipped WSS handshake: configure ALLOW_BROWSER_SIP_WS=true, WSS URL, SIP domain, and gateway/provider credentials first.",
+          "Skipped WSS handshake: configure ALLOW_BROWSER_SIP_WS=true and SIPERB_PAT (or WSS gateway vars) first.",
       });
       return;
     }
@@ -197,26 +248,36 @@ export default function DiagnosticsPage() {
       await userAgent.stop().catch(() => {});
 
       setProbe({
-        secureContext: isSecure,
-        webrtcSupported: hasRtc,
+        secureContext: mediaCaps.secureContext,
+        webrtcSupported: mediaCaps.rtcPeerConnection,
+        dtlsSrtpSupported: mediaCaps.dtlsSrtpSupported,
+        opusSupported: mediaCaps.opusSupported,
+        audioCodecs: mediaCaps.audioCodecs,
         micStatus,
         micDetail,
+        iceProbeStatus: iceProbeRes.status,
+        iceProbeDetail: iceProbeRes.detail,
         wssProbeStatus: "pass",
-        wssProbeDetail: `WSS connected and SIP REGISTER succeeded against ${json.session.sipDomain} (${json.session.gatewayLabel}). Cleanly unregistered.`,
+        wssProbeDetail: `WSS connected and SIP REGISTER succeeded against ${json.session.sipDomain} (${json.session.gatewayLabel}). Registration passed — outbound PSTN routing still requires an actual call test.`,
       });
       pushToast({
         tone: "success",
-        title: "WebRTC probe succeeded",
-        detail: "WSS TLS transport, SIP REGISTER, and browser audio passed.",
+        title: "WebRTC REGISTER probe succeeded",
+        detail: "WSS TLS transport, SIP REGISTER, and browser mic/ICE passed.",
       });
     } catch (err) {
       const msg =
         err instanceof Error ? err.message : "WSS / SIP registration probe failed.";
       setProbe({
-        secureContext: isSecure,
-        webrtcSupported: hasRtc,
+        secureContext: mediaCaps.secureContext,
+        webrtcSupported: mediaCaps.rtcPeerConnection,
+        dtlsSrtpSupported: mediaCaps.dtlsSrtpSupported,
+        opusSupported: mediaCaps.opusSupported,
+        audioCodecs: mediaCaps.audioCodecs,
         micStatus,
         micDetail,
+        iceProbeStatus: iceProbeRes.status,
+        iceProbeDetail: iceProbeRes.detail,
         wssProbeStatus: "fail",
         wssProbeDetail: msg,
       });
@@ -303,6 +364,180 @@ export default function DiagnosticsPage() {
       ) : (
         report && (
           <>
+            {/* 8-Layer Readiness Breakdown (Distinguishes Registration from Working Calls) */}
+            <section className="mw-card rounded-2xl border border-[var(--mw-border)] bg-[var(--mw-surface)] p-5 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h2 className="text-base font-semibold text-slate-100">
+                    End-to-End Readiness Matrix (Siperb + SpoofWave + Browser)
+                  </h2>
+                  <p className="mt-1 text-xs text-slate-300">
+                    Tracks every layer separately so SIP registration is never confused with verified outbound audio calling.
+                  </p>
+                </div>
+                <StatusBadge
+                  variant={report.readyForCalls ? "success" : "warning"}
+                  label={
+                    report.readyForCalls
+                      ? `Gateway Ready (${report.gatewayMode})`
+                      : "Setup Incomplete"
+                  }
+                />
+              </div>
+
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                {report.readinessDimensions.map((dim) => {
+                  const isMic = dim.id === "browser_mic";
+                  const badgeVariant = isMic
+                    ? probe.micStatus === "granted"
+                      ? "success"
+                      : probe.micStatus === "denied" || probe.micStatus === "insecure_context"
+                        ? "danger"
+                        : "warning"
+                    : dim.status === "pass"
+                      ? "success"
+                      : dim.status === "warn"
+                        ? "warning"
+                        : "danger";
+                  const badgeLabel = isMic
+                    ? probe.micStatus.toUpperCase()
+                    : dim.status === "pass"
+                      ? "OK"
+                      : dim.status === "warn"
+                        ? "WARN"
+                        : "BLOCKED";
+                  const detailText = isMic ? probe.micDetail : dim.detail;
+
+                  return (
+                    <div
+                      key={dim.id}
+                      className="rounded-xl border border-[var(--mw-border)] bg-[#081020] p-3.5 space-y-1.5"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-semibold text-slate-100">
+                          {dim.label}
+                        </span>
+                        <StatusBadge variant={badgeVariant} label={badgeLabel} />
+                      </div>
+                      <p className="text-[11px] leading-relaxed text-slate-300">
+                        {detailText}
+                      </p>
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+
+            {/* Siperb Hosted Gateway + SpoofWave SIP Trunk + Media Match Cards */}
+            <div className="grid gap-4 md:grid-cols-3">
+              <section className="mw-card rounded-2xl border border-[var(--mw-border)] bg-[var(--mw-surface)] p-4 space-y-2.5 text-xs">
+                <h2 className="text-sm font-semibold text-slate-100">
+                  Siperb Hosted SBC &amp; Provisioning
+                </h2>
+                <dl className="space-y-1.5">
+                  <div className="flex justify-between gap-2">
+                    <dt className="text-slate-400">API / PAT</dt>
+                    <dd className="font-mono text-slate-100">
+                      {report.siperb?.apiReachable
+                        ? `Connected (${report.siperb.userIdMasked ?? "ok"})`
+                        : report.siperb?.patConfigured
+                          ? "Auth Error"
+                          : "Unset"}
+                    </dd>
+                  </div>
+                  <div className="flex justify-between gap-2">
+                    <dt className="text-slate-400">Script Devices</dt>
+                    <dd className="font-mono text-sky-300">
+                      {report.siperb
+                        ? `${report.siperb.scriptDevicesCount} script / ${report.siperb.totalDevices} total`
+                        : "—"}
+                    </dd>
+                  </div>
+                  <div className="flex justify-between gap-2">
+                    <dt className="text-slate-400">Target Connection</dt>
+                    <dd className="font-mono text-amber-200">
+                      {report.siperb?.targetConnection
+                        ? `${report.siperb.targetConnection.name} (${report.siperb.targetConnection.type})`
+                        : report.siperb?.preferredConnectionName ?? "webwave"}
+                    </dd>
+                  </div>
+                  <div className="flex justify-between gap-2">
+                    <dt className="text-slate-400">SBC / Registration</dt>
+                    <dd className="font-mono text-slate-200 truncate max-w-[11rem]">
+                      {report.siperb?.targetConnection?.sbcHost ?? "eu-west-1-sbc-1.siperb.com"}
+                    </dd>
+                  </div>
+                </dl>
+              </section>
+
+              <section className="mw-card rounded-2xl border border-[var(--mw-border)] bg-[var(--mw-surface)] p-4 space-y-2.5 text-xs">
+                <h2 className="text-sm font-semibold text-slate-100">
+                  SpoofWave SIP &amp; Auth Status (Masked)
+                </h2>
+                <dl className="space-y-1.5">
+                  <div className="flex justify-between gap-2">
+                    <dt className="text-slate-400">SIP Server</dt>
+                    <dd className="font-mono text-sky-300">
+                      {report.spoofwaveTrunk.domain}:{report.spoofwaveTrunk.port} ({report.spoofwaveTrunk.transport})
+                    </dd>
+                  </div>
+                  <div className="flex justify-between gap-2">
+                    <dt className="text-slate-400">DNS A Record</dt>
+                    <dd className="font-mono text-slate-200">
+                      {report.dnsProbe.resolvedIps[0] ?? "Unresolved"}
+                    </dd>
+                  </div>
+                  <div className="flex justify-between gap-2">
+                    <dt className="text-slate-400">REST API Auth</dt>
+                    <dd className="font-mono text-slate-200">
+                      {report.authStatus.spoofwaveApiAuth}
+                    </dd>
+                  </div>
+                  <div className="flex justify-between gap-2">
+                    <dt className="text-slate-400">Balance</dt>
+                    <dd
+                      className={`font-mono font-semibold ${
+                        report.accountZeroBalance ? "text-amber-300" : "text-emerald-300"
+                      }`}
+                    >
+                      {report.accountBalanceUsd ? `$${report.accountBalanceUsd} USD` : "—"}
+                    </dd>
+                  </div>
+                </dl>
+              </section>
+
+              <section className="mw-card rounded-2xl border border-[var(--mw-border)] bg-[var(--mw-surface)] p-4 space-y-2.5 text-xs">
+                <h2 className="text-sm font-semibold text-slate-100">
+                  WebRTC Media &amp; Codec Match
+                </h2>
+                <dl className="space-y-1.5">
+                  <div className="flex justify-between gap-2">
+                    <dt className="text-slate-400">DTLS-SRTP</dt>
+                    <dd className="font-semibold text-emerald-300">
+                      {probe.dtlsSrtpSupported ? "Supported" : "Unavailable"}
+                    </dd>
+                  </div>
+                  <div className="flex justify-between gap-2">
+                    <dt className="text-slate-400">Browser Codecs</dt>
+                    <dd className="font-mono text-slate-200 truncate max-w-[11rem]">
+                      {probe.audioCodecs.length > 0
+                        ? probe.audioCodecs.slice(0, 4).join(", ")
+                        : "WebRTC RTP"}
+                    </dd>
+                  </div>
+                  <div className="flex justify-between gap-2">
+                    <dt className="text-slate-400">SpoofWave Codecs</dt>
+                    <dd className="font-mono text-amber-200">
+                      {report.mediaRequirements.spoofwaveTrunkFlags.slice(0, 4).join(", ")}
+                    </dd>
+                  </div>
+                </dl>
+                <p className="border-t border-[var(--mw-border)] pt-2 text-[11px] leading-relaxed text-slate-300">
+                  {report.mediaRequirements.codecMatchNote}
+                </p>
+              </section>
+            </div>
+
             {/* SpoofWave Provider Transport Feasibility Assessment */}
             <section className="mw-card rounded-2xl border border-amber-500/35 bg-amber-950/15 p-5 space-y-4">
               <div className="flex flex-wrap items-start justify-between gap-3">
@@ -473,6 +708,25 @@ export default function DiagnosticsPage() {
 
                   <div className="rounded-xl border border-[var(--mw-border)] bg-[#081020] p-3 space-y-1">
                     <div className="flex items-center justify-between">
+                      <span className="text-slate-300">ICE / STUN / TURN Gather</span>
+                      <StatusBadge
+                        variant={
+                          probe.iceProbeStatus === "pass"
+                            ? "success"
+                            : probe.iceProbeStatus === "fail"
+                              ? "danger"
+                              : probe.iceProbeStatus === "warn"
+                                ? "warning"
+                                : "neutral"
+                        }
+                        label={probe.iceProbeStatus.toUpperCase()}
+                      />
+                    </div>
+                    <p className="text-[11px] text-slate-400">{probe.iceProbeDetail}</p>
+                  </div>
+
+                  <div className="rounded-xl border border-[var(--mw-border)] bg-[#081020] p-3 space-y-1">
+                    <div className="flex items-center justify-between">
                       <span className="text-slate-300">WSS &amp; SIP REGISTER</span>
                       <StatusBadge
                         variant={
@@ -557,6 +811,77 @@ export default function DiagnosticsPage() {
                   </tbody>
                 </table>
               </div>
+            </section>
+
+            {/* Hosted Gateway Architecture Blueprint */}
+            <section className="mw-card rounded-2xl border border-sky-500/30 bg-[var(--mw-surface)] p-5 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h2 className="text-base font-semibold text-slate-100">
+                    Hosted Gateway Architecture (Zero VPS Required with Siperb)
+                  </h2>
+                  <p className="mt-1 text-xs text-slate-300">
+                    Keeps MyWave on GitHub &amp; Vercel while bridging browser WebRTC WSS + DTLS-SRTP to SpoofWave via Siperb&apos;s SBC.
+                  </p>
+                </div>
+                <StatusBadge
+                  variant={report.gatewayArchitecture.providerKind === "siperb" ? "info" : "warning"}
+                  label={
+                    report.gatewayArchitecture.providerKind === "siperb"
+                      ? "Siperb Hosted SBC (No VPS)"
+                      : "Gateway Required"
+                  }
+                />
+              </div>
+
+              <pre className="overflow-x-auto rounded-xl border border-[var(--mw-border)] bg-[#081020] p-4 font-mono text-xs leading-relaxed text-sky-200">
+                {report.gatewayArchitecture.diagramLines.join("\n")}
+              </pre>
+
+              <div className="grid gap-4 lg:grid-cols-3 text-xs">
+                <div className="rounded-xl border border-[var(--mw-border)] bg-[#081020] p-4 space-y-2">
+                  <h3 className="font-semibold text-slate-100">
+                    Minimum Requirements
+                  </h3>
+                  <ul className="list-disc space-y-1 pl-4 text-slate-300">
+                    {report.gatewayArchitecture.minimumHostRequirements.map((item) => (
+                      <li key={item}>{item}</li>
+                    ))}
+                  </ul>
+                </div>
+                <div className="rounded-xl border border-[var(--mw-border)] bg-[#081020] p-4 space-y-2">
+                  <h3 className="font-semibold text-slate-100">
+                    Network / Firewall Paths
+                  </h3>
+                  <ul className="list-disc space-y-1 pl-4 font-mono text-[11px] text-slate-300">
+                    {report.gatewayArchitecture.requiredPorts.map((item) => (
+                      <li key={item}>{item}</li>
+                    ))}
+                  </ul>
+                </div>
+                <div className="rounded-xl border border-[var(--mw-border)] bg-[#081020] p-4 space-y-2">
+                  <h3 className="font-semibold text-slate-100">
+                    Provider Verification Checklist
+                  </h3>
+                  <ul className="list-disc space-y-1 pl-4 text-slate-300">
+                    {report.gatewayArchitecture.questionsForSpoofWave.map((item) => (
+                      <li key={item}>{item}</li>
+                    ))}
+                  </ul>
+                </div>
+              </div>
+            </section>
+
+            {/* Troubleshooting Guide */}
+            <section className="mw-card rounded-2xl border border-[var(--mw-border)] bg-[var(--mw-surface)] p-5 space-y-3">
+              <h2 className="text-base font-semibold text-slate-100">
+                Troubleshooting &amp; Deployment Notes
+              </h2>
+              <ol className="list-decimal space-y-1.5 pl-5 text-xs leading-relaxed text-slate-300">
+                {report.troubleshootingSteps.map((step) => (
+                  <li key={step}>{step}</li>
+                ))}
+              </ol>
             </section>
 
             {/* Self-Hosted Asterisk / FreeSWITCH Integration Blueprint */}

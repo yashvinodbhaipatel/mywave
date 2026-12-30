@@ -16,9 +16,12 @@ import {
   getEnvConfigStatus,
   getSessionSecret,
   getSipWssConfig,
+  getSpoofWaveSipTrunkConfig,
   getWebRtcGatewayEnv,
+  getWebRtcMaxCallDurationSeconds,
 } from "@/lib/env";
 import { safeLog } from "@/lib/logger";
+import { inspectSiperbDiagnostics } from "@/lib/siperb/client";
 import {
   buildAuthorizedCallerIdPool,
   fetchCallAccount,
@@ -34,10 +37,11 @@ export async function GET(request: Request) {
   const url = new URL(request.url);
   const forceRefresh = url.searchParams.get("refresh") === "1";
 
-  const wss = getSipWssConfig();
   const gw = getWebRtcGatewayEnv();
+  const wss = getSipWssConfig();
   const iceSummary = buildSafeIceSummary();
   const envStatus = getEnvConfigStatus();
+  const trunk = getSpoofWaveSipTrunkConfig();
   const secret = getSessionSecret();
   const cookieStore = await cookies();
   const savedRecords = verifySavedCallerIdsToken(
@@ -45,12 +49,22 @@ export async function GET(request: Request) {
     secret
   );
   const envAllowlist = getAuthorizedCallerIdsFromEnv();
+  const siperb = gw.mode === "siperb" || envStatus.siperbConfigured
+    ? await inspectSiperbDiagnostics()
+    : null;
+
+  const gatewayReady =
+    gw.mode === "siperb"
+      ? Boolean(wss.enabled && siperb?.apiReachable && siperb.wssUrlMasked && siperb.sipContactPresent)
+      : wss.enabled;
 
   const webrtcMeta = {
     gatewayMode: gw.mode,
     authStrategy: gw.authStrategy,
     sipRealm: gw.sipRealm,
     iceSummary,
+    maxCallDurationSeconds: getWebRtcMaxCallDurationSeconds(),
+    incomingSupported: gatewayReady,
   };
 
   if (!envStatus.readyForProvider) {
@@ -62,18 +76,20 @@ export async function GET(request: Request) {
     return jsonNoStore({
       success: true,
       providerConfigured: false,
-      wssConfigured: wss.enabled,
-      wssHostConfigured: Boolean(wss.wssUrl),
-      sipDomainConfigured: Boolean(wss.sipDomain),
+      wssConfigured: gatewayReady,
+      wssHostConfigured: Boolean(siperb?.wssUrlMasked ?? wss.wssUrl),
+      sipDomainConfigured: Boolean(siperb?.wssUrlMasked ?? wss.sipDomain),
       webrtc: webrtcMeta,
+      siperb,
+      spoofwaveTrunk: trunk,
       account: null,
       authorizedCallerIds: [],
       callerIds,
       activeCallerId: null,
       providerGap: {
-        title: "SIP-over-WebSocket Gateway Not Documented by SpoofWave",
+        title: "SpoofWave API Key Required Before WebRTC Calling",
         description:
-          "SpoofWave's API returns standard dynamic SIP trunk credentials (no WSS gateway URL, SIP registrar realm, STUN/TURN, or WebRTC token endpoint in docs.spoofwave.com). Configure a SpoofWave WSS endpoint or an independently hosted Asterisk/FreeSWITCH WebRTC gateway to enable live browser calling.",
+          "Configure SPOOFWAVE_API_KEY in server environment variables to verify owned SIP accounts and Caller IDs before dialing through Siperb or another WSS gateway.",
       },
     });
   }
@@ -97,24 +113,35 @@ export async function GET(request: Request) {
       accountCallerId: overview.callerId,
     });
 
+    const gapNotice = gatewayReady
+      ? null
+      : gw.mode === "siperb" && siperb
+        ? {
+            title: "Siperb Script Device / Provisioning Incomplete",
+            description:
+              siperb.apiError ??
+              `Siperb API connected, but browser WebRTC requires an enabled Script device (Platform: script, RegistrationMode: Proxy) alongside your "${siperb.preferredConnectionName}" OutboundRegistration connection. Check /diagnostics for details.`,
+          }
+        : {
+            title: "Hosted WebRTC Gateway Required for SpoofWave UDP",
+            description:
+              "SpoofWave uses standard SIP over UDP (sip.spoofwave.com:5060). Set ALLOW_BROWSER_SIP_WS=true + SIPERB_PAT (zero-VPS hosted WebRTC proxy) or configure a self-hosted Asterisk/FreeSWITCH WSS gateway on /diagnostics.",
+          };
+
     return jsonNoStore({
       success: true,
       providerConfigured: true,
-      wssConfigured: wss.enabled,
-      wssHostConfigured: Boolean(wss.wssUrl),
-      sipDomainConfigured: Boolean(wss.sipDomain),
+      wssConfigured: gatewayReady,
+      wssHostConfigured: Boolean(siperb?.wssUrlMasked ?? wss.wssUrl),
+      sipDomainConfigured: Boolean(siperb?.wssUrlMasked ?? wss.sipDomain),
       webrtc: webrtcMeta,
+      siperb,
+      spoofwaveTrunk: trunk,
       account: overview,
       authorizedCallerIds,
       callerIds,
       activeCallerId,
-      providerGap: wss.enabled
-        ? null
-        : {
-            title: "Direct SpoofWave Browser WebRTC Unsupported Without Gateway Config",
-            description:
-              "Live SpoofWave account metadata exposes standard trunk parameters (g729/alaw/ulaw, force_rport/comedia) with no documented WSS URL, registrar domain, or WebRTC ICE/token config. Connect an Asterisk/FreeSWITCH WebRTC gateway or set SPOOFWAVE_SIP_WSS_URL + SPOOFWAVE_SIP_DOMAIN + ALLOW_BROWSER_SIP_WS=true.",
-          },
+      providerGap: gapNotice,
     });
   } catch (err) {
     return handleRouteError(err);
@@ -133,12 +160,14 @@ export async function POST(request: Request) {
     action?: unknown;
     sip_account_id?: unknown;
     caller_id?: unknown;
+    destination?: unknown;
   };
   try {
     body = (await request.json()) as {
       action?: unknown;
       sip_account_id?: unknown;
       caller_id?: unknown;
+      destination?: unknown;
     };
   } catch {
     return jsonNoStore(
@@ -214,6 +243,24 @@ export async function POST(request: Request) {
     }
   }
 
+  let destinationDigits: string | null = null;
+  if (body.destination !== undefined && body.destination !== null) {
+    const destCheck = validateE164Digits(body.destination);
+    if (!destCheck.valid || !destCheck.digits) {
+      return jsonNoStore(
+        {
+          success: false,
+          error: "invalid_destination_number",
+          message:
+            destCheck.error ??
+            "Destination number must be 7-15 international digits in E.164 format.",
+        },
+        { status: 400 }
+      );
+    }
+    destinationDigits = destCheck.digits;
+  }
+
   const callerCheck = validateE164Digits(body.caller_id);
   if (!callerCheck.valid || !callerCheck.digits) {
     return jsonNoStore(
@@ -270,10 +317,12 @@ export async function POST(request: Request) {
       sipAccountId: sipCheck.value,
       callerIdDigits: selectedEntry.digits,
       callerDisplayName: selectedEntry.label,
+      destinationDigits,
     });
     safeLog("info", "sip_ws_session_provisioned", {
       sipAccountId: sipCheck.value,
       gatewayMode: sessionConfig.gatewayMode,
+      matchedConnection: sessionConfig.matchedConnection?.name ?? null,
     });
     return jsonNoStore({
       success: true,

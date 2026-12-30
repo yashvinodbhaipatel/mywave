@@ -1,4 +1,4 @@
-import type { Registerer, UserAgent } from "sip.js";
+import type { Invitation, Registerer, Session, UserAgent } from "sip.js";
 import type { WebRtcProvisionedSession } from "./gateway-adapter";
 
 export type TransportStatus = "disconnected" | "connecting" | "connected" | "error";
@@ -25,6 +25,180 @@ export function formatSipResponseError(
     return `${prefix}: SIP ${code}${reason ? ` ${reason}` : ""}`;
   }
   return prefix;
+}
+
+export interface WebRtcMediaCapabilitiesReport {
+  secureContext: boolean;
+  rtcPeerConnection: boolean;
+  mediaDevices: boolean;
+  dtlsSrtpSupported: boolean;
+  audioCodecs: string[];
+  opusSupported: boolean;
+}
+
+export function inspectWebRtcMediaCapabilities(): WebRtcMediaCapabilitiesReport {
+  if (typeof window === "undefined") {
+    return {
+      secureContext: false,
+      rtcPeerConnection: false,
+      mediaDevices: false,
+      dtlsSrtpSupported: false,
+      audioCodecs: [],
+      opusSupported: false,
+    };
+  }
+
+  const rtcSupported = typeof window.RTCPeerConnection === "function";
+  const mediaDevices = Boolean(
+    navigator.mediaDevices && typeof navigator.mediaDevices.getUserMedia === "function"
+  );
+  let audioCodecs: string[] = [];
+  if (
+    typeof RTCRtpSender !== "undefined" &&
+    typeof RTCRtpSender.getCapabilities === "function"
+  ) {
+    const caps = RTCRtpSender.getCapabilities("audio");
+    const unique = new Set<string>();
+    for (const codec of caps?.codecs ?? []) {
+      const mime = codec.mimeType?.replace(/^audio\//i, "").toUpperCase();
+      if (mime && mime !== "CN" && mime !== "TELEPHONE-EVENT" && mime !== "RTX") {
+        unique.add(mime);
+      }
+    }
+    audioCodecs = Array.from(unique);
+  }
+
+  return {
+    secureContext: window.isSecureContext,
+    rtcPeerConnection: rtcSupported,
+    mediaDevices,
+    dtlsSrtpSupported: rtcSupported && window.isSecureContext,
+    audioCodecs,
+    opusSupported: audioCodecs.some((c) => c === "OPUS"),
+  };
+}
+
+export interface BrowserIceProbeResult {
+  status: "pass" | "warn" | "fail";
+  candidateTypes: string[];
+  hasHost: boolean;
+  hasSrflx: boolean;
+  hasRelay: boolean;
+  detail: string;
+}
+
+export async function probeBrowserIceCandidates(params: {
+  iceServers: RTCIceServer[];
+  timeoutMs?: number;
+}): Promise<BrowserIceProbeResult> {
+  if (typeof window === "undefined" || typeof window.RTCPeerConnection !== "function") {
+    return {
+      status: "fail",
+      candidateTypes: [],
+      hasHost: false,
+      hasSrflx: false,
+      hasRelay: false,
+      detail: "Browser RTCPeerConnection API is unavailable.",
+    };
+  }
+
+  const types = new Set<string>();
+  const pc = new RTCPeerConnection({ iceServers: params.iceServers });
+  pc.createDataChannel("mywave-ice-probe");
+
+  try {
+    await new Promise<void>((resolve) => {
+      const timer = setTimeout(resolve, params.timeoutMs ?? 3500);
+      pc.onicecandidate = (event) => {
+        if (!event.candidate) {
+          clearTimeout(timer);
+          resolve();
+          return;
+        }
+        const raw = event.candidate.candidate || "";
+        const typMatch = raw.match(/\btyp\s+([a-z]+)/i);
+        if (typMatch?.[1]) {
+          types.add(typMatch[1].toLowerCase());
+        }
+      };
+      void pc
+        .createOffer()
+        .then((offer) => pc.setLocalDescription(offer))
+        .catch(() => {
+          clearTimeout(timer);
+          resolve();
+        });
+    });
+  } finally {
+    pc.close();
+  }
+
+  const candidateTypes = Array.from(types);
+  const hasHost = types.has("host");
+  const hasSrflx = types.has("srflx");
+  const hasRelay = types.has("relay");
+
+  if (params.iceServers.length === 0) {
+    return {
+      status: hasHost ? "warn" : "fail",
+      candidateTypes,
+      hasHost,
+      hasSrflx,
+      hasRelay,
+      detail: hasHost
+        ? `Gathered local host ICE only (${candidateTypes.join(", ")}); configure STUN/TURN or Siperb ICE for NAT traversal.`
+        : "No ICE candidates gathered.",
+    };
+  }
+
+  if (hasRelay || hasSrflx) {
+    return {
+      status: "pass",
+      candidateTypes,
+      hasHost,
+      hasSrflx,
+      hasRelay,
+      detail: `Gathered ICE candidates: ${candidateTypes.join(", ")}${
+        hasRelay ? " (TURN relay confirmed)." : " (STUN srflx confirmed; add TURN if strict corporate firewalls block UDP)."
+      }`,
+    };
+  }
+
+  return {
+    status: "warn",
+    candidateTypes,
+    hasHost,
+    hasSrflx,
+    hasRelay,
+    detail: candidateTypes.length > 0
+      ? `Only gathered ${candidateTypes.join(", ")}; STUN/TURN servers did not return srflx or relay candidates within timeout.`
+      : "No ICE candidates gathered from configured STUN/TURN servers.",
+  };
+}
+
+export async function toggleSipSessionHold(params: {
+  session: Session;
+  hold: boolean;
+  keepMuted?: boolean;
+}): Promise<void> {
+  const { SessionState, Web } = await import("sip.js");
+  if (params.session.state !== SessionState.Established) {
+    throw new Error("Hold/Resume is only available during an active connected call.");
+  }
+
+  const modifiers = params.hold ? [Web.holdModifier] : [];
+  params.session.sessionDescriptionHandlerModifiersReInvite = modifiers;
+  await params.session.invite({
+    sessionDescriptionHandlerModifiers: modifiers,
+  });
+
+  const sdh = params.session.sessionDescriptionHandler as
+    | { localMediaStream?: MediaStream }
+    | undefined;
+  const tracks = sdh?.localMediaStream?.getAudioTracks() ?? [];
+  for (const track of tracks) {
+    track.enabled = params.hold ? false : !params.keepMuted;
+  }
 }
 
 export async function inspectMicrophonePermissionState(): Promise<{
@@ -155,6 +329,7 @@ export async function connectAndRegisterSipUa(params: {
   timeoutMs?: number;
   onTransportChange?: (status: TransportStatus, detail?: string) => void;
   onRegistrationChange?: (status: RegistrationStatus, detail?: string) => void;
+  onIncomingInvite?: (invitation: Invitation) => void;
 }): Promise<{
   userAgent: UserAgent;
   registerer: Registerer;
@@ -177,6 +352,7 @@ export async function connectAndRegisterSipUa(params: {
 
   const ua = new UserAgent({
     uri,
+    contactName: params.session.contactName ?? undefined,
     displayName:
       params.session.callerDisplayName ??
       params.session.callerIdFormatted ??
@@ -194,6 +370,9 @@ export async function connectAndRegisterSipUa(params: {
         } else {
           params.onTransportChange?.("disconnected", "WSS transport closed.");
         }
+      },
+      onInvite: (invitation) => {
+        params.onIncomingInvite?.(invitation);
       },
     },
     transportOptions: {
@@ -239,7 +418,12 @@ export async function connectAndRegisterSipUa(params: {
   }
   params.onTransportChange?.("connected", "Secure WSS transport connected.");
 
-  const registerer = new Registerer(ua);
+  const registerer = new Registerer(
+    ua,
+    params.session.registerExtraHeaders && params.session.registerExtraHeaders.length > 0
+      ? { extraHeaders: params.session.registerExtraHeaders }
+      : undefined
+  );
   registerer.stateChange.addListener((regState) => {
     if (regState === RegistererState.Registered) {
       params.onRegistrationChange?.(

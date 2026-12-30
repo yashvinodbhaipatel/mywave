@@ -123,12 +123,25 @@ describe("Rate Limiter & Safe Logging", () => {
     const sanitized = sanitizeForLog({
       authorization: "Bearer sk_live_secret_token",
       SPOOFWAVE_API_KEY: "secret_key",
-      nested: { password: "pw", note: "Bearer abc.123.xyz" },
+      SPOOFWAVE_SIP_PASSWORD: "sip_trunk_password",
+      SIPERB_PAT: "siperb_pat_value",
+      "X-Siperb-Sid": "sid_value",
+      nested: {
+        password: "pw",
+        sipJwt: "jwt_value",
+        sipPassword: "proxy_pw",
+        note: "Bearer abc.123.xyz",
+      },
     }) as Record<string, unknown>;
 
     expect(sanitized.authorization).toBe("[REDACTED]");
     expect(sanitized.SPOOFWAVE_API_KEY).toBe("[REDACTED]");
+    expect(sanitized.SPOOFWAVE_SIP_PASSWORD).toBe("[REDACTED]");
+    expect(sanitized.SIPERB_PAT).toBe("[REDACTED]");
+    expect(sanitized["X-Siperb-Sid"]).toBe("[REDACTED]");
     expect((sanitized.nested as Record<string, unknown>).password).toBe("[REDACTED]");
+    expect((sanitized.nested as Record<string, unknown>).sipJwt).toBe("[REDACTED]");
+    expect((sanitized.nested as Record<string, unknown>).sipPassword).toBe("[REDACTED]");
     expect((sanitized.nested as Record<string, unknown>).note).toBe("Bearer [REDACTED]");
   });
 });
