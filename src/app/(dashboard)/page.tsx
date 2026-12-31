@@ -12,6 +12,7 @@ import {
   PhoneCall,
   RefreshCw,
   Server,
+  Settings,
   ShieldCheck,
   Wifi,
   WifiOff,
@@ -19,6 +20,13 @@ import {
 import { ProviderNotice } from "@/components/ProviderNotice";
 import { StatusBadge } from "@/components/StatusBadge";
 import { useToast } from "@/components/ToastProvider";
+import { Button, ButtonLink } from "@/components/ui/Button";
+import { EmptyState } from "@/components/ui/EmptyState";
+import { GlassCard } from "@/components/ui/GlassCard";
+import { MetricCard } from "@/components/ui/MetricCard";
+import { PageHeader } from "@/components/ui/PageHeader";
+import { SkeletonGrid } from "@/components/ui/Skeleton";
+import { Toggletip } from "@/components/ui/Toggletip";
 import type {
   ProviderCapabilityItem,
   SafeAccountOverview,
@@ -142,30 +150,32 @@ export default function OverviewPage() {
     data?.account?.sipAccounts.filter((acc) => acc.mode === "static_ip").length ?? 0;
 
   return (
-    <div className="space-y-8">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-50 sm:text-3xl">
-            Operations Overview
-          </h1>
-          <p className="mt-1 text-sm text-slate-300">
-            Real-time SpoofWave SIP account telemetry, balance, and provider API status.
-          </p>
-        </div>
-
-        <button
-          type="button"
-          onClick={() => void handleRefresh()}
-          disabled={refreshing || loading}
-          className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-[var(--mw-border-strong)] bg-[var(--mw-surface)] px-4 py-2 text-sm font-medium text-slate-100 hover:bg-slate-800 disabled:opacity-60"
-        >
-          <RefreshCw
-            className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`}
-            aria-hidden="true"
-          />
-          <span>{refreshing ? "Refreshing..." : "Refresh Live Data"}</span>
-        </button>
-      </div>
+    <div className="space-y-8 min-w-0">
+      <PageHeader
+        breadcrumbs={[{ label: "MyWave" }, { label: "Overview" }]}
+        title="Operations Overview"
+        subtitle="Real-time SpoofWave SIP account telemetry, balance, and provider API status."
+        actions={
+          <>
+            <Button
+              variant="secondary"
+              size="md"
+              onClick={() => void handleRefresh()}
+              disabled={refreshing || loading}
+            >
+              <RefreshCw
+                className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`}
+                aria-hidden="true"
+              />
+              <span>{refreshing ? "Refreshing..." : "Refresh"}</span>
+            </Button>
+            <ButtonLink href="/calling" variant="primary" size="md">
+              <PhoneCall className="h-4 w-4" aria-hidden="true" />
+              <span>Open Dialer</span>
+            </ButtonLink>
+          </>
+        }
+      />
 
       <p role="status" className="visually-hidden">
         {loading ? "Loading MyWave overview metrics." : ""}
@@ -208,77 +218,55 @@ export default function OverviewPage() {
         />
       )}
 
-      {/* Key Metrics */}
+      {/* Level 3: Key Metrics */}
       {loading ? (
-        <section
-          aria-busy="true"
-          aria-hidden="true"
-          className="mw-skeleton grid gap-4 sm:grid-cols-2 xl:grid-cols-4"
-        >
-          {Array.from({ length: 4 }).map((_, i) => (
-            <div
-              key={i}
-              className="rounded-2xl border border-[var(--mw-border)] bg-[var(--mw-surface)] p-5 space-y-3"
-            >
-              <div className="mw-skeleton-bar h-4 w-28" />
-              <div className="mw-skeleton-bar h-8 w-36" />
-              <div className="mw-skeleton-bar h-4 w-44" />
-            </div>
-          ))}
-        </section>
+        <SkeletonGrid cards={4} />
       ) : (
         <section
           aria-label="Key metrics"
-          className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4"
+          className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4"
         >
-          <article className="mw-card rounded-2xl border border-[var(--mw-border)] bg-[var(--mw-surface)] p-5">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-                Account Balance
-              </span>
-              <Coins className="h-5 w-5 text-sky-400" aria-hidden="true" />
-            </div>
-            <p className="mt-3 text-3xl font-bold tracking-tight text-slate-50 font-mono tabular-nums">
-              {data?.account ? `$${Number(data.account.balanceNumber).toFixed(2)}` : "—"}
-            </p>
-            <p className="mt-1.5 text-xs text-slate-300 font-mono tabular-nums">
-              {data?.account
+          <MetricCard
+            elevation="hero"
+            label="Account Balance"
+            icon={Coins}
+            iconToneClass="text-[#22D3EE] border-[#22D3EE]/30 bg-[#22D3EE]/12"
+            value={
+              data?.account
+                ? `$${Number(data.account.balanceNumber).toFixed(2)}`
+                : "—"
+            }
+            supporting={
+              data?.account
                 ? `${data.account.balance} USD · Plan: ${data.account.planName ?? "Unassigned"}`
-                : "Requires live SpoofWave key"}
-            </p>
-          </article>
+                : "Requires live SpoofWave key"
+            }
+          />
 
-          <article className="mw-card rounded-2xl border border-[var(--mw-border)] bg-[var(--mw-surface)] p-5">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-                SIP Accounts
-              </span>
-              <Server className="h-5 w-5 text-blue-400" aria-hidden="true" />
-            </div>
-            <p className="mt-3 text-3xl font-bold tracking-tight text-slate-50 font-mono tabular-nums">
-              {data?.account ? sipCount : "—"}
-            </p>
-            <p className="mt-1.5 text-xs text-slate-300">
-              {data?.account
+          <MetricCard
+            label="SIP Accounts"
+            icon={Server}
+            iconToneClass="text-[#3B82F6] border-[#3B82F6]/30 bg-[#3B82F6]/12"
+            value={data?.account ? sipCount : "—"}
+            supporting={
+              data?.account
                 ? `${activeSipCount} active · ${dynamicCount} dynamic · ${staticCount} static IP`
-                : "Connect provider to view trunks"}
-            </p>
-          </article>
+                : "Connect provider to view trunks"
+            }
+          />
 
-          <article className="mw-card rounded-2xl border border-[var(--mw-border)] bg-[var(--mw-surface)] p-5">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-                Provider Status
-              </span>
-              {data?.providerConnected ? (
-                <Wifi className="h-5 w-5 text-emerald-400" aria-hidden="true" />
-              ) : (
-                <WifiOff className="h-5 w-5 text-amber-400" aria-hidden="true" />
-              )}
-            </div>
-            <div className="mt-3">
-              {data?.providerConnected ? (
-                <StatusBadge variant="success" label="Connected" />
+          <MetricCard
+            label="Provider Status"
+            icon={data?.providerConnected ? Wifi : WifiOff}
+            iconToneClass={
+              data?.providerConnected
+                ? "text-[#22C55E] border-[#22C55E]/30 bg-[#22C55E]/12"
+                : "text-[#F59E0B] border-[#F59E0B]/30 bg-[#F59E0B]/12"
+            }
+            value=""
+            badge={
+              data?.providerConnected ? (
+                <StatusBadge variant="success" pulse label="Connected" />
               ) : data?.throttle.inCooldown ? (
                 <StatusBadge
                   variant="danger"
@@ -288,52 +276,65 @@ export default function OverviewPage() {
                 <StatusBadge variant="warning" label="Upstream Error" />
               ) : (
                 <StatusBadge variant="neutral" label="Key Missing" />
-              )}
-            </div>
-            <p className="mt-2.5 text-xs text-slate-300 font-mono tabular-nums">
-              {data?.throttle.lastLatencyMs !== null
-                ? `Last latency ${data?.throttle.lastLatencyMs}ms · Queue ${data?.throttle.minIntervalMs}ms`
-                : `Soft-limit guard: >= ${data?.throttle.minIntervalMs ?? 450}ms`}
-            </p>
-          </article>
+              )
+            }
+            supporting={
+              <span className="font-mono tabular-nums">
+                {data?.throttle.lastLatencyMs !== null
+                  ? `Last latency ${data?.throttle.lastLatencyMs}ms · Queue ${data?.throttle.minIntervalMs}ms`
+                  : `Soft-limit guard: >= ${data?.throttle.minIntervalMs ?? 450}ms`}
+              </span>
+            }
+          />
 
-          <article className="mw-card rounded-2xl border border-[var(--mw-border)] bg-[var(--mw-surface)] p-5">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-                Call Statistics
-              </span>
-              <Activity className="h-5 w-5 text-slate-400" aria-hidden="true" />
-            </div>
-            <p className="mt-3 text-lg font-semibold text-slate-200">
-              No Provider CDR API
-            </p>
-            <p className="mt-1.5 text-xs text-slate-300">
-              Authorized Caller IDs in pool:{" "}
-              <span className="font-mono font-semibold text-sky-300">
-                {data?.authorizedCallerIdsCount ?? 0}
-              </span>
-            </p>
-          </article>
+          <MetricCard
+            label="Call Analytics & CLI Pool"
+            icon={Activity}
+            iconToneClass="text-[var(--mw-text-secondary)] border-[var(--mw-border)] bg-white/[0.045]"
+            value=""
+            badge={
+              <div className="flex items-center gap-2">
+                <p className="mw-type-card-title text-[var(--mw-text)]">
+                  No Provider CDR API
+                </p>
+                <Toggletip
+                  label="About SpoofWave CDR analytics"
+                  content="SpoofWave's documented API currently provides account balance, SIP provisioning, rate tariffs, and HLR checks, without a server-side call history CDR endpoint."
+                />
+              </div>
+            }
+            supporting={
+              <>
+                Authorized Caller IDs in pool:{" "}
+                <span className="font-mono font-semibold text-[var(--mw-accent-bright)]">
+                  {data?.authorizedCallerIdsCount ?? 0}
+                </span>
+              </>
+            }
+          />
         </section>
       )}
 
-      {/* Active Caller ID Status Bar */}
+      {/* Level 3: Active Caller ID Status Bar */}
       {!loading && data?.account && (
-        <section
+        <GlassCard
+          as="section"
+          elevation="elevated"
+          padding="compact"
           aria-label="Active outbound Caller ID"
-          className="mw-card rounded-2xl border border-[var(--mw-border-strong)] bg-[var(--mw-surface)] px-5 py-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
+          className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between"
         >
-          <div className="flex flex-wrap items-center gap-2.5">
-            <BadgeCheck className="h-5 w-5 text-emerald-400 shrink-0" aria-hidden="true" />
-            <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+          <div className="flex flex-wrap items-center gap-2 min-w-0 flex-1">
+            <BadgeCheck className="h-5 w-5 text-[#22C55E] shrink-0" aria-hidden="true" />
+            <span className="text-xs font-medium text-[var(--mw-text-secondary)]">
               Active Outbound Caller ID
             </span>
             {data.activeCallerId ? (
               <>
-                <span className="font-mono text-sm font-bold text-sky-300">
+                <span className="font-mono text-sm font-semibold text-[var(--mw-accent-bright)]">
                   {data.activeCallerId.formatted}
                 </span>
-                <span className="text-sm font-medium text-slate-100">
+                <span className="text-sm font-medium text-[var(--mw-text)] [overflow-wrap:anywhere]">
                   — {data.activeCallerId.label}
                 </span>
                 <StatusBadge
@@ -343,44 +344,42 @@ export default function OverviewPage() {
                       ? "Assigned by SIP account · No extra verification needed"
                       : "Authorized"
                   }
-                  className="whitespace-normal text-left sm:whitespace-nowrap"
                 />
                 {data.activeCallerId.sipAccountId && (
-                  <span className="text-xs text-slate-400 font-mono">
+                  <span className="text-xs text-[var(--mw-text-secondary)] font-mono">
                     SIP #{data.activeCallerId.sipAccountId}
                   </span>
                 )}
               </>
             ) : (
-              <span className="text-xs text-amber-300">
+              <span className="text-xs text-[#F59E0B]">
                 No provider-permitted Caller ID assigned yet
               </span>
             )}
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <Link
-              href="/caller-ids"
-              className="inline-flex min-h-9 items-center rounded-lg border border-[var(--mw-border-strong)] bg-slate-900 px-3 py-1.5 text-xs font-medium text-slate-100 hover:bg-slate-800"
-            >
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <ButtonLink href="/caller-ids" variant="secondary" size="sm">
               {data.activeCallerId ? "Edit Display Name" : "Manage Caller IDs"}
-            </Link>
-            <Link
-              href="/calling"
-              className="inline-flex min-h-9 items-center rounded-lg bg-blue-600/90 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-500"
-            >
+            </ButtonLink>
+            <ButtonLink href="/calling" variant="primary" size="sm">
               Open Calling
-            </Link>
+            </ButtonLink>
           </div>
-        </section>
+        </GlassCard>
       )}
 
-      {/* Quick Navigation */}
+      {/* Quick Actions & Modules */}
       <section aria-labelledby="quick-nav-heading" className="space-y-4">
-        <h2 id="quick-nav-heading" className="text-lg font-semibold text-slate-100">
-          Quick Navigation
-        </h2>
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="flex items-center justify-between gap-2">
+          <h2 id="quick-nav-heading" className="mw-type-section">
+            Platform Modules
+          </h2>
+          <span className="mw-type-supporting-sm">
+            Real-time telecom workspace
+          </span>
+        </div>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {[
             {
               href: "/sip-accounts",
@@ -412,81 +411,105 @@ export default function OverviewPage() {
               desc: "Manage owned/authorized outbound Caller IDs with anti-impersonation enforcement.",
               icon: BadgeCheck,
             },
+            {
+              href: "/settings",
+              title: "Workspace Settings",
+              desc: "Configure billing plan routing, environment health, and session controls.",
+              icon: Settings,
+            },
           ].map((card) => {
             const Icon = card.icon;
             return (
               <Link
                 key={card.href}
                 href={card.href}
-                className="group mw-card flex flex-col justify-between rounded-2xl border border-[var(--mw-border)] bg-[var(--mw-surface)] p-5 transition-colors hover:border-blue-500/45 hover:bg-[var(--mw-surface-elevated)]"
+                className="group min-w-0 block rounded-2xl focus-visible:outline-2"
               >
-                <div>
+                <GlassCard
+                  as="div"
+                  elevation="elevated"
+                  padding="default"
+                  interactive
+                  className="h-full"
+                >
                   <div className="flex items-center justify-between">
-                    <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-500/15 text-sky-400 border border-blue-500/25">
+                    <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#3B82F6]/30 bg-[#3B82F6]/12 text-[var(--mw-accent-bright)]">
                       <Icon className="h-5 w-5" aria-hidden="true" />
                     </div>
                     <ArrowRight
-                      className="h-4 w-4 text-slate-400 transition-transform group-hover:translate-x-0.5 group-hover:text-sky-400"
+                      className="h-4 w-4 text-[var(--mw-text-muted)] transition-transform duration-150 group-hover:translate-x-1 group-hover:text-[var(--mw-accent-bright)]"
                       aria-hidden="true"
                     />
                   </div>
-                  <h3 className="mt-4 text-base font-semibold text-slate-100">
+                  <h3 className="mw-type-card-title mt-4">
                     {card.title}
                   </h3>
-                  <p className="mt-1 text-xs leading-relaxed text-slate-300">
+                  <p className="mw-type-supporting-sm mt-2">
                     {card.desc}
                   </p>
-                </div>
+                </GlassCard>
               </Link>
             );
           })}
         </div>
       </section>
 
-      {/* Recent SIP Activity Snapshot & Capability Matrix */}
-      <div className="grid gap-6 lg:grid-cols-2">
-        <section
+      {/* Level 4: Recent SIP Activity Snapshot & Capability Matrix */}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+        <GlassCard
+          as="section"
+          elevation="elevated"
+          padding="default"
           aria-labelledby="recent-activity-heading"
-          className="mw-card rounded-2xl border border-[var(--mw-border)] bg-[var(--mw-surface)] p-5"
+          className="space-y-4"
         >
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between gap-2">
             <h2
               id="recent-activity-heading"
-              className="text-base font-semibold text-slate-100"
+              className="mw-type-card-title"
             >
-              Owned SIP Endpoints & Recent Sync
+              Owned SIP Endpoints &amp; Recent Sync
             </h2>
-            <Link
-              href="/sip-accounts"
-              className="text-xs font-medium text-sky-400 hover:text-sky-300"
-            >
+            <ButtonLink href="/sip-accounts" variant="ghost" size="xs">
               Manage all
-            </Link>
+            </ButtonLink>
           </div>
 
           {!data?.account ? (
-            <p className="mt-4 text-sm text-slate-300">
-              {data?.providerConfigured
-                ? "No SIP account snapshot available while provider connection is down."
-                : "Connect SPOOFWAVE_API_KEY to view live SIP accounts."}
-            </p>
+            <EmptyState
+              icon={Server}
+              title={
+                data?.providerConfigured
+                  ? "Provider connection unavailable"
+                  : "SpoofWave API Key required"
+              }
+              description={
+                data?.providerConfigured
+                  ? "No SIP account snapshot available while the provider connection is down."
+                  : "Connect SPOOFWAVE_API_KEY in your server environment to view live SIP accounts."
+              }
+            />
           ) : data.account.sipAccounts.length === 0 ? (
-            <p className="mt-4 text-sm text-slate-300">
-              No SIP accounts are currently provisioned on this SpoofWave account.
-            </p>
+            <EmptyState
+              icon={Server}
+              title="No SIP accounts provisioned"
+              description="No SIP accounts are currently provisioned on this SpoofWave account."
+            />
           ) : (
-            <ul className="mt-4 divide-y divide-[var(--mw-border)]" role="list">
+            <ul className="divide-y divide-[var(--mw-border)]" role="list">
               {data.account.sipAccounts.slice(0, 5).map((acc) => (
                 <li
                   key={acc.id}
-                  className="flex items-center justify-between gap-3 py-3 text-sm"
+                  className="flex flex-wrap items-center justify-between gap-2 py-4 text-sm"
                 >
                   <div className="min-w-0">
-                    <p className="truncate font-medium text-slate-100">
+                    <p className="truncate font-medium text-[var(--mw-text)]">
                       {acc.username}{" "}
-                      <span className="font-mono text-xs text-slate-400">#{acc.id}</span>
+                      <span className="font-mono text-xs text-[var(--mw-text-muted)]">
+                        #{acc.id}
+                      </span>
                     </p>
-                    <p className="mt-0.5 text-xs text-slate-300 font-mono">
+                    <p className="mt-1 text-xs text-[var(--mw-text-secondary)] font-mono [overflow-wrap:anywhere]">
                       {acc.mode === "static_ip"
                         ? `Static IP (${acc.host ?? "unset"})`
                         : "Dynamic Registration"}{" "}
@@ -495,6 +518,7 @@ export default function OverviewPage() {
                   </div>
                   <StatusBadge
                     variant={acc.status === 1 ? "success" : "neutral"}
+                    pulse={acc.status === 1}
                     label={acc.statusLabel}
                   />
                 </li>
@@ -503,41 +527,49 @@ export default function OverviewPage() {
           )}
 
           {data?.account?.fetchedAt && (
-            <p className="mt-4 border-t border-[var(--mw-border)] pt-3 text-xs text-slate-400 font-mono">
+            <p className="border-t border-[var(--mw-border)] pt-4 text-xs text-[var(--mw-text-muted)] font-mono [overflow-wrap:anywhere]">
               Synced: {new Date(data.account.fetchedAt).toLocaleString()} · Auth:{" "}
               {data.account.authMode === "bearer_api_key"
                 ? "Scoped Bearer API Key"
                 : "Legacy Credentials"}
             </p>
           )}
-        </section>
+        </GlassCard>
 
-        <section
+        <GlassCard
+          as="section"
+          elevation="elevated"
+          padding="default"
           aria-labelledby="api-coverage-heading"
-          className="mw-card rounded-2xl border border-[var(--mw-border)] bg-[var(--mw-surface)] p-5"
+          className="space-y-4"
         >
-          <div className="flex items-center gap-2">
-            <ShieldCheck className="h-5 w-5 text-sky-400" aria-hidden="true" />
-            <h2
-              id="api-coverage-heading"
-              className="text-base font-semibold text-slate-100"
-            >
-              SpoofWave API Coverage Status
-            </h2>
+          <div className="space-y-1">
+            <div className="flex items-center gap-2">
+              <ShieldCheck className="h-5 w-5 text-[var(--mw-accent-bright)] shrink-0" aria-hidden="true" />
+              <h2
+                id="api-coverage-heading"
+                className="mw-type-card-title"
+              >
+                SpoofWave API Coverage Status
+              </h2>
+            </div>
+            <p className="mw-type-supporting-sm">
+              Verified directly against{" "}
+              <span className="font-mono text-[var(--mw-text)]">
+                docs.spoofwave.com/openapi.yaml
+              </span>
+              .
+            </p>
           </div>
-          <p className="mt-1 text-xs text-slate-300">
-            Verified directly against{" "}
-            <span className="font-mono text-slate-200">docs.spoofwave.com/openapi.yaml</span>.
-          </p>
 
-          <ul className="mt-4 space-y-2.5" role="list">
+          <ul className="space-y-2" role="list">
             {(data?.capabilities ?? []).map((cap) => (
               <li
                 key={cap.id}
-                className="rounded-xl border border-[var(--mw-border)] bg-[#081020] p-3"
+                className="mw-glass-well rounded-xl border p-4 space-y-1"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-xs font-semibold text-slate-100">
+                  <span className="text-xs font-semibold text-[var(--mw-text)]">
                     {cap.feature}
                   </span>
                   <StatusBadge
@@ -557,16 +589,16 @@ export default function OverviewPage() {
                     }
                   />
                 </div>
-                <p className="mt-1 text-[11px] font-mono text-sky-300/90">
+                <p className="text-[11px] font-mono text-[var(--mw-accent-bright)] [overflow-wrap:anywhere]">
                   {cap.endpoint}
                 </p>
-                <p className="mt-1 text-xs leading-relaxed text-slate-300">
+                <p className="text-xs leading-relaxed text-[var(--mw-text-secondary)] [overflow-wrap:anywhere]">
                   {cap.details}
                 </p>
               </li>
             ))}
           </ul>
-        </section>
+        </GlassCard>
       </div>
     </div>
   );

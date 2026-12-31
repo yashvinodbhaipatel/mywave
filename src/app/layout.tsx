@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
-import { JetBrains_Mono, Plus_Jakarta_Sans } from "next/font/google";
+import { Inter, JetBrains_Mono } from "next/font/google";
 import { ToastProvider } from "@/components/ToastProvider";
 import "./globals.css";
 
-const jakartaSans = Plus_Jakarta_Sans({
-  variable: "--font-jakarta",
+const interSans = Inter({
+  variable: "--font-inter",
   subsets: ["latin"],
   weight: ["400", "500", "600", "700"],
 });
@@ -21,7 +21,7 @@ export const metadata: Metadata = {
     template: "%s | MyWave",
   },
   description:
-    "Private dark-themed telecommunications operations dashboard integrated with the official SpoofWave API.",
+    "Enterprise dark-mode telecommunications SaaS dashboard integrated with SpoofWave SIP operations and hosted WebRTC calling.",
 };
 
 export default function RootLayout({
@@ -32,13 +32,20 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${jakartaSans.variable} ${jetbrainsMono.variable} h-full antialiased`}
+      className={`${interSans.variable} ${jetbrainsMono.variable} h-full antialiased`}
     >
       <head>
         <meta name="color-scheme" content="dark" />
       </head>
-      <body className="min-h-full bg-[var(--mw-bg)] text-[var(--mw-text)] flex flex-col">
-        <ToastProvider>{children}</ToastProvider>
+      <body className="relative min-h-full bg-[var(--mw-bg)] text-[var(--mw-text)] flex flex-col">
+        <div aria-hidden="true" className="mw-ambient-stage">
+          <div className="mw-ambient-orb mw-ambient-orb-primary" />
+          <div className="mw-ambient-orb mw-ambient-orb-secondary" />
+          <div className="mw-ambient-grid" />
+        </div>
+        <div className="relative z-10 flex min-h-full flex-1 flex-col">
+          <ToastProvider>{children}</ToastProvider>
+        </div>
       </body>
     </html>
   );

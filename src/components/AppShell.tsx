@@ -12,70 +12,53 @@ import {
   Menu,
   PhoneCall,
   Server,
+  Settings,
   ShieldCheck,
   Stethoscope,
   X,
 } from "lucide-react";
 import { MyWaveLogo } from "./MyWaveLogo";
 import { useToast } from "./ToastProvider";
+import { Button } from "./ui/Button";
 
 interface NavItem {
   href: string;
   label: string;
   icon: React.ComponentType<{ className?: string }>;
-  description: string;
 }
 
-const NAV_ITEMS: NavItem[] = [
+interface NavGroup {
+  group: string;
+  items: NavItem[];
+}
+
+const NAV_GROUPS: NavGroup[] = [
   {
-    href: "/",
-    label: "Overview",
-    icon: Activity,
-    description: "Account summary & status",
+    group: "Workspace",
+    items: [
+      { href: "/", label: "Overview", icon: Activity },
+      { href: "/calling", label: "SIP Calling", icon: PhoneCall },
+    ],
   },
   {
-    href: "/sip-accounts",
-    label: "SIP Accounts",
-    icon: Server,
-    description: "SIP trunks & plans",
+    group: "Voice & Trunks",
+    items: [
+      { href: "/sip-accounts", label: "SIP Accounts", icon: Server },
+      { href: "/caller-ids", label: "Caller IDs", icon: BadgeCheck },
+      { href: "/call-history", label: "Call History", icon: History },
+      { href: "/rates", label: "Balance & Rates", icon: Coins },
+    ],
   },
   {
-    href: "/calling",
-    label: "SIP Calling",
-    icon: PhoneCall,
-    description: "Authorized web dialer",
-  },
-  {
-    href: "/call-history",
-    label: "Call History",
-    icon: History,
-    description: "CDR log & filters",
-  },
-  {
-    href: "/rates",
-    label: "Balance & Rates",
-    icon: Coins,
-    description: "USD balance & tariffs",
-  },
-  {
-    href: "/caller-ids",
-    label: "Caller IDs",
-    icon: BadgeCheck,
-    description: "Authorized outbound IDs",
-  },
-  {
-    href: "/diagnostics",
-    label: "Diagnostics",
-    icon: Stethoscope,
-    description: "WebRTC & SIP readiness",
+    group: "System",
+    items: [
+      { href: "/diagnostics", label: "Diagnostics", icon: Stethoscope },
+      { href: "/settings", label: "Settings", icon: Settings },
+    ],
   },
 ];
 
-const MOBILE_TAB_ITEMS: Array<{
-  href: string;
-  label: string;
-  icon: React.ComponentType<{ className?: string }>;
-}> = [
+const MOBILE_TAB_ITEMS: NavItem[] = [
   { href: "/", label: "Home", icon: Activity },
   { href: "/calling", label: "Dial", icon: PhoneCall },
   { href: "/caller-ids", label: "Caller ID", icon: BadgeCheck },
@@ -91,37 +74,74 @@ function NavLinksList({
   onNavigate?: () => void;
 }) {
   return (
-    <ul className="space-y-1.5" role="list">
-      {NAV_ITEMS.map((item) => {
-        const active =
-          item.href === "/"
-            ? pathname === "/"
-            : pathname === item.href || pathname.startsWith(`${item.href}/`);
-        const Icon = item.icon;
-        return (
-          <li key={item.href}>
-            <Link
-              href={item.href}
-              onClick={onNavigate}
-              aria-current={active ? "page" : undefined}
-              className={`group flex min-h-11 items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition-colors ${
-                active
-                  ? "bg-blue-600/20 text-sky-300 border border-blue-500/35 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]"
-                  : "text-slate-300 border border-transparent hover:bg-slate-800/70 hover:text-slate-50"
-              }`}
-            >
-              <Icon
-                className={`h-4 w-4 shrink-0 ${
-                  active ? "text-sky-400" : "text-slate-400 group-hover:text-slate-200"
-                }`}
-                aria-hidden="true"
-              />
-              <span className="truncate">{item.label}</span>
-            </Link>
-          </li>
-        );
-      })}
-    </ul>
+    <div className="space-y-6">
+      {NAV_GROUPS.map((section) => (
+        <div key={section.group} className="space-y-2">
+          <p className="px-4 text-[11px] font-medium text-[var(--mw-text-muted)]">
+            {section.group}
+          </p>
+          <ul className="space-y-1" role="list">
+            {section.items.map((item) => {
+              const active =
+                item.href === "/"
+                  ? pathname === "/"
+                  : pathname === item.href || pathname.startsWith(`${item.href}/`);
+              const Icon = item.icon;
+              return (
+                <li key={item.href}>
+                  <Link
+                    href={item.href}
+                    onClick={onNavigate}
+                    aria-current={active ? "page" : undefined}
+                    className={`group relative flex min-h-11 items-center gap-3 rounded-xl px-4 py-2 text-sm font-medium transition-all duration-150 ${
+                      active
+                        ? "border border-[#3B82F6]/40 bg-gradient-to-r from-[#3B82F6]/20 via-[#22D3EE]/8 to-transparent text-[var(--mw-text)] shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_6px_20px_-8px_rgba(59,130,246,0.4)]"
+                        : "border border-transparent text-[var(--mw-text-secondary)] hover:border-[var(--mw-border)] hover:bg-white/[0.04] hover:text-[var(--mw-text)]"
+                    }`}
+                  >
+                    {active && (
+                      <span
+                        aria-hidden="true"
+                        className="absolute left-1.5 top-2.5 bottom-2.5 w-0.5 rounded-full bg-[var(--mw-accent-bright)] shadow-[0_0_8px_rgba(34,211,238,0.85)]"
+                      />
+                    )}
+                    <Icon
+                      className={`h-4 w-4 shrink-0 transition-colors ${
+                        active
+                          ? "text-[var(--mw-accent-bright)]"
+                          : "text-[var(--mw-text-muted)] group-hover:text-[var(--mw-text-secondary)]"
+                      }`}
+                      aria-hidden="true"
+                    />
+                    <span className="truncate">{item.label}</span>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function WorkspaceSidebarCard() {
+  return (
+    <div className="mw-glass-well rounded-xl border p-3 space-y-2">
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-xs font-semibold text-[var(--mw-text)]">
+          MyWave Cloud
+        </span>
+        <span className="inline-flex items-center gap-1.5 rounded-full border border-[#22C55E]/30 bg-[#22C55E]/12 px-2 py-0.5 text-[11px] font-medium text-[#86EFAC]">
+          <span className="h-1.5 w-1.5 rounded-full bg-[#22C55E]" aria-hidden="true" />
+          Owner
+        </span>
+      </div>
+      <div className="flex items-center gap-2 text-[11px] text-[var(--mw-text-secondary)]">
+        <ShieldCheck className="h-3.5 w-3.5 text-[#22C55E] shrink-0" aria-hidden="true" />
+        <span className="truncate">Server-side API &amp; SIP proxy</span>
+      </div>
+    </div>
   );
 }
 
@@ -158,7 +178,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       dialog.showModal();
     }
     if (!CSS.supports("scroll-initial-target", "nearest")) {
-      scroller.scrollTo({ left: scroller.offsetWidth, behavior: "instant" as ScrollBehavior });
+      scroller.scrollTo({
+        left: scroller.offsetWidth,
+        behavior: "instant" as ScrollBehavior,
+      });
       await new Promise((r) =>
         requestAnimationFrame(() => requestAnimationFrame(r))
       );
@@ -196,7 +219,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         dialog.style.setProperty("--drawer-backdrop", String(ratio));
       };
       scroller.addEventListener("scroll", onScroll, { passive: true });
-      cleanupScrollListener = () => scroller.removeEventListener("scroll", onScroll);
+      cleanupScrollListener = () =>
+        scroller.removeEventListener("scroll", onScroll);
     }
 
     const handleCancel = (e: Event) => {
@@ -235,39 +259,41 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   };
 
   return (
-    <div className="min-h-screen flex flex-col lg:flex-row bg-[var(--mw-bg)]">
-      {/* Desktop Sidebar */}
-      <aside className="hidden lg:flex lg:w-64 lg:shrink-0 lg:flex-col lg:border-e lg:border-[var(--mw-border)] lg:bg-[var(--mw-surface)]">
-        <div className="flex h-16 items-center border-b border-[var(--mw-border)] px-5">
+    <div className="min-h-screen flex flex-col lg:flex-row bg-transparent">
+      <a href="#mw-main-content" className="mw-skip-link visually-hidden">
+        Skip to main content
+      </a>
+
+      {/* Desktop Frosted Glass Sidebar (256px width, 8pt rhythm) */}
+      <aside className="mw-glass-chrome hidden lg:sticky lg:top-0 lg:flex lg:h-screen lg:w-64 lg:shrink-0 lg:flex-col lg:border-e lg:border-[var(--mw-border)]">
+        <div className="flex h-16 items-center justify-between border-b border-[var(--mw-border)] px-6">
           <Link href="/" className="rounded-lg focus-visible:outline-2">
             <MyWaveLogo />
           </Link>
         </div>
 
-        <nav aria-label="Primary navigation" className="flex-1 overflow-y-auto px-3 py-5">
+        <nav aria-label="Primary" className="flex-1 overflow-y-auto px-4 py-6">
           <NavLinksList pathname={pathname} />
         </nav>
 
-        <div className="border-t border-[var(--mw-border)] p-4 space-y-3">
-          <div className="flex items-center gap-2 rounded-lg border border-emerald-500/25 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-300">
-            <ShieldCheck className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <span>Server-Side API Proxy</span>
-          </div>
-          <button
-            type="button"
+        <div className="border-t border-[var(--mw-border)] p-4 space-y-2">
+          <WorkspaceSidebarCard />
+          <Button
+            variant="secondary"
+            size="md"
+            fullWidth
             onClick={handleSignOut}
             disabled={signingOut}
-            className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-[var(--mw-border-strong)] bg-slate-900/90 px-3 py-2 text-sm font-medium text-slate-200 hover:bg-slate-800 hover:text-white disabled:opacity-50"
           >
             <LogOut className="h-4 w-4" aria-hidden="true" />
             <span>{signingOut ? "Signing out..." : "Sign out"}</span>
-          </button>
+          </Button>
         </div>
       </aside>
 
-      {/* Mobile Header */}
-      <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-[var(--mw-border)] bg-[var(--mw-surface)]/95 px-4 backdrop-blur lg:hidden">
-        <div className="flex items-center gap-3">
+      {/* Mobile Frosted Top Bar (64px) */}
+      <header className="mw-glass-chrome sticky top-0 z-30 flex h-16 items-center justify-between border-b border-[var(--mw-border)] px-4 lg:hidden">
+        <div className="flex items-center gap-4 min-w-0">
           <button
             ref={openBtnRef}
             type="button"
@@ -275,24 +301,24 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             aria-expanded={drawerOpen}
             aria-controls="mw-mobile-drawer"
             onClick={openDrawer}
-            className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-[var(--mw-border-strong)] bg-slate-900 text-slate-200 hover:bg-slate-800"
+            className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[var(--mw-border-strong)] bg-white/[0.045] text-[var(--mw-text)] transition-colors hover:bg-white/[0.09]"
           >
             <Menu className="h-5 w-5" aria-hidden="true" />
           </button>
-          <Link href="/">
+          <Link href="/" className="min-w-0">
             <MyWaveLogo />
           </Link>
         </div>
-        <button
-          type="button"
+        <Button
+          variant="secondary"
+          size="sm"
           onClick={handleSignOut}
           disabled={signingOut}
           aria-label="Sign out"
-          className="inline-flex h-11 items-center gap-2 rounded-xl border border-[var(--mw-border-strong)] bg-slate-900 px-3 text-xs font-medium text-slate-200 hover:bg-slate-800"
         >
           <LogOut className="h-4 w-4" aria-hidden="true" />
           <span>Sign out</span>
-        </button>
+        </Button>
       </header>
 
       {/* Mobile Native Dialog Drawer */}
@@ -300,7 +326,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         ref={drawerRef}
         id="mw-mobile-drawer"
         className="mw-drawer"
-        aria-label="Navigation drawer"
+        aria-label="Navigation menu"
         onClick={(e) => {
           if (sheetRef.current && !sheetRef.current.contains(e.target as Node)) {
             closeDrawer();
@@ -308,7 +334,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         }}
       >
         <div ref={scrollerRef} className="mw-drawer-scroller">
-          <nav ref={sheetRef} className="mw-drawer-sheet">
+          <nav ref={sheetRef} aria-label="Mobile menu" className="mw-drawer-sheet">
             <div className="flex h-16 items-center justify-between border-b border-[var(--mw-border)] px-4">
               <MyWaveLogo />
               <button
@@ -316,40 +342,42 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 autoFocus
                 onClick={closeDrawer}
                 aria-label="Close navigation menu"
-                className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-slate-300 hover:bg-slate-800 hover:text-white"
+                className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-[var(--mw-text-secondary)] hover:bg-white/[0.06] hover:text-[var(--mw-text)]"
               >
                 <X className="h-5 w-5" aria-hidden="true" />
               </button>
             </div>
-            <div className="flex-1 overflow-y-auto px-3 py-4">
+            <div className="flex-1 overflow-y-auto px-4 py-6">
               <NavLinksList pathname={pathname} onNavigate={() => closeDrawer()} />
             </div>
-            <div className="border-t border-[var(--mw-border)] p-4">
-              <button
-                type="button"
+            <div className="border-t border-[var(--mw-border)] p-4 space-y-2">
+              <WorkspaceSidebarCard />
+              <Button
+                variant="secondary"
+                size="md"
+                fullWidth
                 onClick={handleSignOut}
                 disabled={signingOut}
-                className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-[var(--mw-border-strong)] bg-slate-900 px-3 py-2 text-sm font-medium text-slate-200 hover:bg-slate-800"
               >
                 <LogOut className="h-4 w-4" aria-hidden="true" />
                 <span>{signingOut ? "Signing out..." : "Sign out"}</span>
-              </button>
+              </Button>
             </div>
           </nav>
         </div>
       </dialog>
 
-      {/* Main Content */}
-      <main className="flex-1 min-w-0">
-        <div className="mx-auto max-w-7xl px-3.5 pt-4 pb-[calc(5.75rem+env(safe-area-inset-bottom))] sm:px-6 sm:pt-6 lg:px-8 lg:py-8">
+      {/* Main Content Workspace (Strict 8pt padding: 16 -> 24 -> 32) */}
+      <main id="mw-main-content" tabIndex={-1} className="flex-1 min-w-0 outline-none">
+        <div className="mx-auto max-w-7xl px-4 pt-4 pb-[calc(6rem+env(safe-area-inset-bottom))] sm:px-6 sm:pt-6 lg:p-8">
           {children}
         </div>
       </main>
 
-      {/* Mobile Bottom Navigation Dock */}
+      {/* Mobile Bottom Dock Navigation */}
       <nav
-        aria-label="Quick mobile navigation"
-        className="fixed inset-x-0 bottom-0 z-30 border-t border-[var(--mw-border)] bg-[var(--mw-surface)]/95 backdrop-blur pb-[env(safe-area-inset-bottom)] lg:hidden"
+        aria-label="Quick mobile dock"
+        className="mw-glass-chrome fixed inset-x-0 bottom-0 z-30 border-t border-[var(--mw-border)] pb-[env(safe-area-inset-bottom)] lg:hidden"
       >
         <ul className="grid grid-cols-5" role="list">
           {MOBILE_TAB_ITEMS.map((item) => {
@@ -363,12 +391,24 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <Link
                   href={item.href}
                   aria-current={active ? "page" : undefined}
-                  className={`flex min-h-14 flex-col items-center justify-center gap-0.5 px-1 py-1.5 text-[11px] font-medium transition-colors ${
-                    active ? "text-sky-300" : "text-slate-400 hover:text-slate-100"
+                  className={`relative flex min-h-14 flex-col items-center justify-center gap-1 px-2 py-2 text-[11px] font-medium transition-colors duration-150 ${
+                    active
+                      ? "text-[var(--mw-text)]"
+                      : "text-[var(--mw-text-secondary)] hover:text-[var(--mw-text)]"
                   }`}
                 >
+                  {active && (
+                    <span
+                      aria-hidden="true"
+                      className="absolute inset-x-4 top-0 h-0.5 rounded-full bg-[var(--mw-accent-bright)] shadow-[0_0_12px_rgba(34,211,238,0.85)]"
+                    />
+                  )}
                   <Icon
-                    className={`h-4 w-4 ${active ? "text-sky-400" : "text-slate-400"}`}
+                    className={`h-4 w-4 ${
+                      active
+                        ? "text-[var(--mw-accent-bright)]"
+                        : "text-[var(--mw-text-secondary)]"
+                    }`}
                     aria-hidden="true"
                   />
                   <span className="truncate max-w-full">{item.label}</span>

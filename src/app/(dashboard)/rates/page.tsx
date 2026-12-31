@@ -14,6 +14,11 @@ import {
 import { ProviderNotice } from "@/components/ProviderNotice";
 import { StatusBadge } from "@/components/StatusBadge";
 import { useToast } from "@/components/ToastProvider";
+import { Button } from "@/components/ui/Button";
+import { GlassCard } from "@/components/ui/GlassCard";
+import { MetricCard } from "@/components/ui/MetricCard";
+import { PageHeader } from "@/components/ui/PageHeader";
+import { Tabs } from "@/components/ui/Tabs";
 import type {
   NormalizedCallRate,
   SpoofWavePlan,
@@ -297,101 +302,99 @@ export default function BalanceAndRatesPage() {
   };
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-50 sm:text-3xl">
-            Balance & Calling Rates
-          </h1>
-          <p className="mt-1 text-sm text-slate-300">
-            Live SpoofWave USD account balance, 31 public Call billing plans, and SMS routes.
-          </p>
-        </div>
+    <div className="space-y-8 min-w-0">
+      <PageHeader
+        breadcrumbs={[
+          { label: "MyWave", href: "/" },
+          { label: "Voice & Trunks" },
+          { label: "Balance & Rates" },
+        ]}
+        title="Balance & Calling Rates"
+        subtitle="Live SpoofWave USD account balance, 31 public Call billing plans, and SMS routes."
+        actions={
+          <Button
+            variant="secondary"
+            size="md"
+            onClick={() => {
+              if (activeTab === "sms") void loadSmsRates(smsQuery);
+              void loadCallRates({ forceRefresh: true });
+            }}
+            disabled={refreshing || loadingCall}
+          >
+            <RefreshCw
+              className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`}
+              aria-hidden="true"
+            />
+            <span>{refreshing ? "Refreshing..." : "Refresh Balance & Rates"}</span>
+          </Button>
+        }
+      />
 
-        <button
-          type="button"
-          onClick={() => {
-            if (activeTab === "sms") void loadSmsRates(smsQuery);
-            void loadCallRates({ forceRefresh: true });
-          }}
-          disabled={refreshing || loadingCall}
-          className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-[var(--mw-border-strong)] bg-[var(--mw-surface)] px-4 py-2 text-sm font-medium text-slate-100 hover:bg-slate-800 disabled:opacity-60"
-        >
-          <RefreshCw
-            className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`}
-            aria-hidden="true"
-          />
-          <span>{refreshing ? "Refreshing..." : "Refresh Balance & Rates"}</span>
-        </button>
-      </div>
-
-      {/* Live Balance & Active Plan Cards */}
-      <section className="grid gap-4 sm:grid-cols-3">
-        <article className="mw-card rounded-2xl border border-[var(--mw-border)] bg-[var(--mw-surface)] p-5">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-              Account Balance
-            </span>
-            <Coins className="h-5 w-5 text-sky-400" aria-hidden="true" />
-          </div>
-          <p className="mt-3 text-3xl font-bold text-slate-50 font-mono tabular-nums">
-            {accountBalance
+      {/* Level 3: Live Balance & Active Plan Cards */}
+      <section className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <MetricCard
+          elevation="hero"
+          label="Account Balance"
+          icon={Coins}
+          iconToneClass="text-[#22D3EE] border-[#22D3EE]/30 bg-[#22D3EE]/12"
+          value={
+            accountBalance
               ? `$${Number.parseFloat(accountBalance.balance).toFixed(4)}`
-              : "—"}
-          </p>
-          <p className="mt-1 text-xs text-slate-300">
-            {accountBalance
+              : "—"
+          }
+          supporting={
+            accountBalance
               ? `Currency: ${accountBalance.currency} · Active Plan: ${
                   accountBalance.planName ?? "—"
                 }`
-              : accountError ?? "Connect SPOOFWAVE_API_KEY to view live balance"}
-          </p>
-        </article>
+              : accountError ?? "Connect SPOOFWAVE_API_KEY to view live balance"
+          }
+        />
 
-        <article className="mw-card rounded-2xl border border-[var(--mw-border)] bg-[var(--mw-surface)] p-5">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-              Call Rate Units
-            </span>
-            <Phone className="h-5 w-5 text-blue-400" aria-hidden="true" />
-          </div>
-          <p className="mt-3 text-xl font-bold text-slate-50">USD per Minute</p>
-          <p className="mt-1 text-xs text-slate-300">
-            Billed in <span className="font-mono text-sky-300">initblock / billingblock</span>{" "}
-            second increments per plan ({plans.length || "—"} plans available).
-          </p>
-        </article>
+        <MetricCard
+          label="Call Rate Units"
+          icon={Phone}
+          iconToneClass="text-[#3B82F6] border-[#3B82F6]/30 bg-[#3B82F6]/12"
+          value="USD / min"
+          valueClassName="!text-xl font-sans"
+          supporting={
+            <>
+              Billed in <span className="font-mono text-[var(--mw-accent-bright)]">initblock / billingblock</span>{" "}
+              second increments ({plans.length || "—"} plans available).
+            </>
+          }
+        />
 
-        <article className="mw-card rounded-2xl border border-[var(--mw-border)] bg-[var(--mw-surface)] p-5">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-              SMS Route Units
-            </span>
-            <MessageSquare className="h-5 w-5 text-emerald-400" aria-hidden="true" />
-          </div>
-          <p className="mt-3 text-xl font-bold text-slate-50">USD per Segment</p>
-          <p className="mt-1 text-xs text-slate-300">
-            Live routes from <code className="font-mono text-sky-300">GET /api/rates?sms</code>.
-          </p>
-        </article>
+        <MetricCard
+          label="SMS Route Units"
+          icon={MessageSquare}
+          iconToneClass="text-[#22C55E] border-[#22C55E]/30 bg-[#22C55E]/12"
+          value="USD / seg"
+          valueClassName="!text-xl font-sans"
+          supporting={
+            <>
+              Live routes from <code className="font-mono text-[var(--mw-accent-bright)]">GET /api/rates?sms</code>.
+            </>
+          }
+        />
       </section>
 
       {/* Longest-Prefix Destination Rate Estimator */}
-      <section className="mw-card rounded-2xl border border-[var(--mw-border)] bg-[var(--mw-surface)] p-5">
+      <GlassCard elevation="elevated" padding="default">
         <div className="flex items-center gap-2">
-          <Calculator className="h-5 w-5 text-sky-400" aria-hidden="true" />
-          <h2 className="text-base font-semibold text-slate-100">
+          <Calculator className="h-5 w-5 text-[var(--mw-accent-bright)]" aria-hidden="true" />
+          <h2 className="mw-type-card-title">
             Exact Destination Rate Estimator
           </h2>
         </div>
-        <p className="mt-1 text-xs text-slate-300">
+        <p className="mw-type-supporting-sm mt-1">
           Enter any E.164 international number to compute the longest matching prefix rate on
           the selected plan.
         </p>
 
         <form
           onSubmit={handleNumberLookup}
-          className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-end"
+          className="mt-4 flex flex-col gap-4 sm:flex-row sm:items-end"
         >
           <div className="flex-1">
             <label
@@ -426,7 +429,7 @@ export default function BalanceAndRatesPage() {
         )}
 
         {lookupResult && (
-          <div className="mt-4 rounded-xl border border-blue-500/30 bg-[#081020] p-4">
+          <div className="mw-glass-well mt-4 rounded-xl border border-blue-400/30 p-4">
             {lookupResult.match ? (
               <div className="flex flex-wrap items-center justify-between gap-4">
                 <div>
@@ -459,54 +462,35 @@ export default function BalanceAndRatesPage() {
             )}
           </div>
         )}
-      </section>
+      </GlassCard>
 
       {error && (
         <ProviderNotice tone="warning" title="Rates Request Issue" description={error} />
       )}
 
       {/* Call vs SMS Rates Explorer */}
-      <section className="mw-card rounded-2xl border border-[var(--mw-border)] bg-[var(--mw-surface)] p-5 space-y-5">
-        <div role="tablist" aria-label="Rate types" className="flex gap-2 border-b border-[var(--mw-border)] pb-3">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === "call"}
-            onClick={() => setActiveTab("call")}
-            className={`min-h-10 rounded-lg px-4 py-2 text-sm font-semibold transition-colors ${
-              activeTab === "call"
-                ? "bg-blue-600 text-white"
-                : "text-slate-300 hover:bg-slate-800 hover:text-white"
-            }`}
-          >
-            Call Rates Catalog
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === "sms"}
-            onClick={() => {
-              setActiveTab("sms");
-              if (!smsData) void loadSmsRates(smsQuery);
-            }}
-            className={`min-h-10 rounded-lg px-4 py-2 text-sm font-semibold transition-colors ${
-              activeTab === "sms"
-                ? "bg-blue-600 text-white"
-                : "text-slate-300 hover:bg-slate-800 hover:text-white"
-            }`}
-          >
-            SMS Routes & Segments
-          </button>
-        </div>
+      <GlassCard elevation="elevated" padding="default" className="space-y-6">
+        <Tabs
+          label="Rate catalogs"
+          options={[
+            { id: "call", label: "Call Rates Catalog" },
+            { id: "sms", label: "SMS Routes & Segments" },
+          ]}
+          value={activeTab}
+          onChange={(tab) => {
+            setActiveTab(tab);
+            if (tab === "sms" && !smsData) void loadSmsRates(smsQuery);
+          }}
+        />
 
         {activeTab === "call" ? (
           <div className="space-y-4">
             <search>
               <form
                 onSubmit={handleCallSearchSubmit}
-                className="grid gap-3 md:grid-cols-12 md:items-end"
+                className="grid grid-cols-1 gap-3 md:grid-cols-12 md:items-end"
               >
-                <div className="md:col-span-4">
+                <div className="min-w-0 md:col-span-4">
                   <label
                     htmlFor={planSelectId}
                     className="block text-xs font-medium text-slate-300"
@@ -536,7 +520,7 @@ export default function BalanceAndRatesPage() {
                   </select>
                 </div>
 
-                <div className="md:col-span-6">
+                <div className="min-w-0 md:col-span-6">
                   <label
                     htmlFor={callSearchId}
                     className="block text-xs font-medium text-slate-300"
@@ -559,7 +543,7 @@ export default function BalanceAndRatesPage() {
                   </div>
                 </div>
 
-                <div className="md:col-span-2">
+                <div className="min-w-0 md:col-span-2">
                   <button
                     type="submit"
                     disabled={loadingCall}
@@ -620,7 +604,6 @@ export default function BalanceAndRatesPage() {
                     >
                       <button
                         type="button"
-                        aria-description="Sortable"
                         onClick={() => handleSort("destination")}
                       >
                         <span>Destination</span>
@@ -639,7 +622,6 @@ export default function BalanceAndRatesPage() {
                     >
                       <button
                         type="button"
-                        aria-description="Sortable"
                         onClick={() => handleSort("prefix")}
                       >
                         <span>Prefix</span>
@@ -658,7 +640,6 @@ export default function BalanceAndRatesPage() {
                     >
                       <button
                         type="button"
-                        aria-description="Sortable"
                         onClick={() => handleSort("rate")}
                       >
                         <span>Rate (USD/min)</span>
@@ -857,7 +838,7 @@ export default function BalanceAndRatesPage() {
             </div>
           </div>
         )}
-      </section>
+      </GlassCard>
     </div>
   );
 }

@@ -563,6 +563,192 @@ export async function connectAndRegisterSipUa(params: {
   return { userAgent: ua, registerer };
 }
 
+export interface AudioOutputDevice {
+  deviceId: string;
+  label: string;
+  isSpeakerLike: boolean;
+}
+
+export interface AudioOutputCapabilities {
+  setSinkIdSupported: boolean;
+  selectAudioOutputSupported: boolean;
+  devices: AudioOutputDevice[];
+  preferredSpeakerDeviceId: string | null;
+  defaultDeviceId: string;
+}
+
+export function classifySpeakerDevice(label: string): boolean {
+  const lower = label.toLowerCase();
+  if (!lower) return false;
+  const looksExternalOrHeadset =
+    /earpiece|headphone|headset|airpods|earbuds|hands-free|communications/i.test(
+      lower
+    );
+  const looksLikeSpeaker =
+    /speaker|built-in.*output|macbook.*speakers|mac mini speakers|studio display|loudspeaker|external audio/i.test(
+      lower
+    );
+  return looksLikeSpeaker && !looksExternalOrHeadset;
+}
+
+export async function inspectAudioOutputDevices(): Promise<AudioOutputCapabilities> {
+  if (typeof window === "undefined") {
+    return {
+      setSinkIdSupported: false,
+      selectAudioOutputSupported: false,
+      devices: [],
+      preferredSpeakerDeviceId: null,
+      defaultDeviceId: "default",
+    };
+  }
+
+  const setSinkIdSupported =
+    typeof HTMLMediaElement !== "undefined" &&
+    "setSinkId" in HTMLMediaElement.prototype;
+  const mediaDevices = navigator.mediaDevices as
+    | (MediaDevices & {
+        selectAudioOutput?: (options?: {
+          deviceId?: string;
+        }) => Promise<MediaDeviceInfo>;
+      })
+    | undefined;
+  const selectAudioOutputSupported = Boolean(
+    mediaDevices && typeof mediaDevices.selectAudioOutput === "function"
+  );
+
+  if (!mediaDevices || typeof mediaDevices.enumerateDevices !== "function") {
+    return {
+      setSinkIdSupported,
+      selectAudioOutputSupported,
+      devices: [],
+      preferredSpeakerDeviceId: null,
+      defaultDeviceId: "default",
+    };
+  }
+
+  try {
+    const raw = await mediaDevices.enumerateDevices();
+    const outputs = raw.filter((d) => d.kind === "audiooutput");
+    let unnamedIndex = 1;
+    const devices: AudioOutputDevice[] = outputs.map((item) => {
+      const cleanLabel = item.label.trim();
+      const fallbackLabel =
+        item.deviceId === "default"
+          ? "Default System Output"
+          : item.deviceId === "communications"
+            ? "Communications Output"
+            : `Audio Output ${unnamedIndex++}`;
+      const label = cleanLabel || fallbackLabel;
+      return {
+        deviceId: item.deviceId || "default",
+        label,
+        isSpeakerLike: classifySpeakerDevice(label),
+      };
+    });
+
+    const explicitSpeaker = devices.find(
+      (d) => d.isSpeakerLike && d.deviceId !== "default"
+    );
+    const defaultSpeakerFallback = devices.find(
+      (d) => d.deviceId === "default" && d.isSpeakerLike
+    );
+    const preferredSpeakerDeviceId =
+      explicitSpeaker?.deviceId ?? defaultSpeakerFallback?.deviceId ?? null;
+    const defaultDeviceId =
+      devices.find((d) => d.deviceId === "default")?.deviceId ??
+      devices[0]?.deviceId ??
+      "default";
+
+    return {
+      setSinkIdSupported,
+      selectAudioOutputSupported,
+      devices,
+      preferredSpeakerDeviceId,
+      defaultDeviceId,
+    };
+  } catch {
+    return {
+      setSinkIdSupported,
+      selectAudioOutputSupported,
+      devices: [],
+      preferredSpeakerDeviceId: null,
+      defaultDeviceId: "default",
+    };
+  }
+}
+
+export async function applyAudioOutputSink(
+  audioEl: HTMLAudioElement | null,
+  sinkId: string
+): Promise<
+  | { ok: true; appliedSinkId: string }
+  | { ok: false; unsupported?: boolean; error: string }
+> {
+  if (!audioEl) {
+    return { ok: false, error: "Audio playback element is not ready." };
+  }
+
+  const target = audioEl as HTMLAudioElement & {
+    setSinkId?: (id: string) => Promise<void>;
+    sinkId?: string;
+  };
+
+  target.muted = false;
+  target.volume = 1;
+
+  if (typeof target.setSinkId !== "function") {
+    return {
+      ok: false,
+      unsupported: true,
+      error:
+        "This browser delegates speaker vs. earpiece switching to your operating system audio controls.",
+    };
+  }
+
+  try {
+    await target.setSinkId(sinkId);
+    return {
+      ok: true,
+      appliedSinkId: target.sinkId || sinkId,
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      error:
+        err instanceof Error
+          ? `Could not switch audio output: ${err.message}`
+          : "Could not switch browser audio output.",
+    };
+  }
+}
+
+export async function promptBrowserAudioOutputPicker(): Promise<AudioOutputDevice | null> {
+  if (typeof window === "undefined") return null;
+  const mediaDevices = navigator.mediaDevices as
+    | (MediaDevices & {
+        selectAudioOutput?: (options?: {
+          deviceId?: string;
+        }) => Promise<MediaDeviceInfo>;
+      })
+    | undefined;
+  if (!mediaDevices || typeof mediaDevices.selectAudioOutput !== "function") {
+    return null;
+  }
+
+  try {
+    const picked = await mediaDevices.selectAudioOutput();
+    if (!picked) return null;
+    const label = picked.label.trim() || "Selected Speaker Output";
+    return {
+      deviceId: picked.deviceId,
+      label,
+      isSpeakerLike: classifySpeakerDevice(label),
+    };
+  } catch {
+    return null;
+  }
+}
+
 function withTimeout<T>(promise: Promise<T>, ms: number, message: string): Promise<T> {
   return new Promise<T>((resolve, reject) => {
     const timer = setTimeout(() => reject(new Error(message)), ms);

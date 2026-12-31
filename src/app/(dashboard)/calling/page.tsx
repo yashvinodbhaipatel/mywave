@@ -24,6 +24,8 @@ import {
   Server,
   ShieldCheck,
   Stethoscope,
+  Volume1,
+  Volume2,
   Wifi,
 } from "lucide-react";
 import type { Invitation, Inviter, Registerer, Session, UserAgent } from "sip.js";
@@ -32,6 +34,11 @@ import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { ProviderNotice } from "@/components/ProviderNotice";
 import { StatusBadge } from "@/components/StatusBadge";
 import { useToast } from "@/components/ToastProvider";
+import { Button, ButtonLink } from "@/components/ui/Button";
+import { EmptyState } from "@/components/ui/EmptyState";
+import { GlassCard } from "@/components/ui/GlassCard";
+import { PageHeader } from "@/components/ui/PageHeader";
+import { Toggletip } from "@/components/ui/Toggletip";
 import {
   isCallerIdPermittedForSipAccount,
   resolveAutoCallerIdForSipAccount,
@@ -54,13 +61,17 @@ import {
 import type { WebRtcProvisionedSession } from "@/lib/webrtc/gateway-adapter";
 import type { SafeIceConfigSummary } from "@/lib/webrtc/ice";
 import {
+  applyAudioOutputSink,
   connectAndRegisterSipUa,
   createAuthorizedSipInviter,
   disconnectAndUnregisterSipUa,
   formatSipResponseError,
+  inspectAudioOutputDevices,
   inspectMicrophonePermissionState,
+  promptBrowserAudioOutputPicker,
   requestAndVerifyMicrophone,
   toggleSipSessionHold,
+  type AudioOutputDevice,
   type MicPermissionStatus,
   type RegistrationStatus,
   type TransportStatus,
@@ -148,6 +159,7 @@ export default function AuthorizedCallingPage() {
   const destErrorId = useId();
   const planPrefixInputId = useId();
   const planPrefixErrorId = useId();
+  const audioOutputSelectId = useId();
 
   const [state, setState] = useState<SipCallingStateResponse | null>(null);
   const [plans, setPlans] = useState<SpoofWavePlan[]>([]);
@@ -203,6 +215,12 @@ export default function AuthorizedCallingPage() {
   const [iceStatus, setIceStatus] = useState<string>("idle");
   const [gatewayBusy, setGatewayBusy] = useState(false);
   const [muted, setMuted] = useState(false);
+  const [speakerOn, setSpeakerOn] = useState(false);
+  const [audioOutputs, setAudioOutputs] = useState<AudioOutputDevice[]>([]);
+  const [setSinkIdSupported, setSetSinkIdSupported] = useState(true);
+  const [selectOutputSupported, setSelectOutputSupported] = useState(false);
+  const [defaultOutputId, setDefaultOutputId] = useState<string>("default");
+  const [selectedOutputId, setSelectedOutputId] = useState<string>("default");
   const [onHold, setOnHold] = useState(false);
   const [holdBusy, setHoldBusy] = useState(false);
   const [callSeconds, setCallSeconds] = useState(0);
@@ -220,6 +238,34 @@ export default function AuthorizedCallingPage() {
   const activeGatewaySessionRef = useRef<WebRtcProvisionedSession | null>(null);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const callSecondsRef = useRef<number>(0);
+  const selectedOutputIdRef = useRef<string>("default");
+
+  const attachRemoteAudioStream = useCallback((remoteStream?: MediaStream) => {
+    const audioEl = audioRef.current;
+    if (!audioEl || !remoteStream) return;
+    if (audioEl.srcObject !== remoteStream) {
+      audioEl.srcObject = remoteStream;
+    }
+    void applyAudioOutputSink(audioEl, selectedOutputIdRef.current).finally(() => {
+      void audioEl.play().catch(() => {});
+    });
+  }, []);
+
+  const applyAudioCaps = useCallback(
+    (caps: Awaited<ReturnType<typeof inspectAudioOutputDevices>>) => {
+      setSetSinkIdSupported(caps.setSinkIdSupported);
+      setSelectOutputSupported(caps.selectAudioOutputSupported);
+      setAudioOutputs(caps.devices);
+      setDefaultOutputId(caps.defaultDeviceId);
+    },
+    []
+  );
+
+  const refreshAudioOutputs = useCallback(async () => {
+    const caps = await inspectAudioOutputDevices();
+    applyAudioCaps(caps);
+    return caps;
+  }, [applyAudioCaps]);
 
   const stopCallTimer = useCallback(() => {
     if (timerRef.current) {
@@ -266,15 +312,36 @@ export default function AuthorizedCallingPage() {
   }, [stopCallTimer]);
 
   useEffect(() => {
+    selectedOutputIdRef.current = selectedOutputId;
+  }, [selectedOutputId]);
+
+  useEffect(() => {
+    let active = true;
     void inspectMicrophonePermissionState().then((res) => {
+      if (!active) return;
       setMicStatus(res.status);
       setMicDetail(res.detail);
     });
+    void inspectAudioOutputDevices().then((caps) => {
+      if (active) applyAudioCaps(caps);
+    });
+
+    const md =
+      typeof navigator !== "undefined" ? navigator.mediaDevices : undefined;
+    const onDeviceChange = () => {
+      void inspectAudioOutputDevices().then((caps) => {
+        if (active) applyAudioCaps(caps);
+      });
+    };
+    md?.addEventListener?.("devicechange", onDeviceChange);
+
     return () => {
+      active = false;
+      md?.removeEventListener?.("devicechange", onDeviceChange);
       if (hlrPollRef.current) clearTimeout(hlrPollRef.current);
       void cleanupSipUa();
     };
-  }, [cleanupSipUa]);
+  }, [applyAudioCaps, cleanupSipUa]);
 
   useEffect(() => {
     const dialog = manageDialogRef.current;
@@ -581,6 +648,7 @@ export default function AuthorizedCallingPage() {
     if (result.ok) {
       setMicStatus("granted");
       setMicDetail(result.detail);
+      void refreshAudioOutputs();
       pushToast({
         tone: "success",
         title: "Microphone ready",
@@ -670,6 +738,7 @@ export default function AuthorizedCallingPage() {
       return;
     }
     setMicStatus("granted");
+    void refreshAudioOutputs();
     setMicDetail(micCheck.detail);
 
     const { SessionState } = await import("sip.js");
@@ -705,9 +774,8 @@ export default function AuthorizedCallingPage() {
             setIceStatus(sdh.peerConnection?.iceConnectionState ?? "unknown");
           });
         }
-        if (sdh?.remoteMediaStream && audioRef.current) {
-          audioRef.current.srcObject = sdh.remoteMediaStream;
-          void audioRef.current.play().catch(() => {});
+        if (sdh?.remoteMediaStream) {
+          attachRemoteAudioStream(sdh.remoteMediaStream);
         }
       } else if (newState === SessionState.Terminated) {
         stopCallTimer();
@@ -924,6 +992,7 @@ export default function AuthorizedCallingPage() {
       return;
     }
     setMicStatus("granted");
+    void refreshAudioOutputs();
     setMicDetail(micCheck.detail);
 
     setCallStatus("connecting_ws");
@@ -1021,7 +1090,10 @@ export default function AuthorizedCallingPage() {
           setCallStatus("ringing");
           setStatusDetail(`Ringing ${formattedDest} via ${sessionCfg.gatewayLabel}...`);
           const sdh = inviter.sessionDescriptionHandler as
-            | { peerConnection?: RTCPeerConnection }
+            | {
+                remoteMediaStream?: MediaStream;
+                peerConnection?: RTCPeerConnection;
+              }
             | undefined;
           const pc = sdh?.peerConnection;
           if (pc) {
@@ -1029,6 +1101,14 @@ export default function AuthorizedCallingPage() {
             pc.addEventListener("iceconnectionstatechange", () => {
               setIceStatus(pc.iceConnectionState);
             });
+            pc.addEventListener("track", () => {
+              if (sdh?.remoteMediaStream) {
+                attachRemoteAudioStream(sdh.remoteMediaStream);
+              }
+            });
+          }
+          if (sdh?.remoteMediaStream) {
+            attachRemoteAudioStream(sdh.remoteMediaStream);
           }
         } else if (newState === SessionState.Established) {
           // Only mark connected when real SIP 200 OK + ACK / Established triggers
@@ -1049,9 +1129,8 @@ export default function AuthorizedCallingPage() {
           if (sdh?.peerConnection) {
             setIceStatus(sdh.peerConnection.iceConnectionState);
           }
-          if (sdh?.remoteMediaStream && audioRef.current) {
-            audioRef.current.srcObject = sdh.remoteMediaStream;
-            void audioRef.current.play().catch(() => {});
+          if (sdh?.remoteMediaStream) {
+            attachRemoteAudioStream(sdh.remoteMediaStream);
           }
         } else if (newState === SessionState.Terminated) {
           stopCallTimer();
@@ -1191,6 +1270,113 @@ export default function AuthorizedCallingPage() {
       track.enabled = onHold ? false : !nextMuted;
     }
     setMuted(nextMuted);
+  };
+
+  const handleToggleSpeaker = async () => {
+    const nextSpeaker = !speakerOn;
+    const caps = await refreshAudioOutputs();
+
+    if (!caps.setSinkIdSupported) {
+      if (audioRef.current) {
+        audioRef.current.muted = false;
+        audioRef.current.volume = 1;
+      }
+      setSpeakerOn(nextSpeaker);
+      pushToast({
+        tone: "info",
+        title: nextSpeaker ? "Speaker preference enabled" : "Default output selected",
+        detail:
+          "Safari/mobile browsers manage hardware speaker vs. earpiece switching from the OS audio control sheet.",
+      });
+      return;
+    }
+
+    if (nextSpeaker) {
+      let targetDeviceId =
+        caps.preferredSpeakerDeviceId ??
+        caps.devices.find(
+          (d) =>
+            d.deviceId !== caps.defaultDeviceId &&
+            d.deviceId !== "communications"
+        )?.deviceId ??
+        null;
+
+      if (!targetDeviceId && caps.selectAudioOutputSupported) {
+        const picked = await promptBrowserAudioOutputPicker();
+        if (picked) {
+          targetDeviceId = picked.deviceId;
+          await refreshAudioOutputs();
+        }
+      }
+
+      const sinkToApply = targetDeviceId ?? caps.defaultDeviceId;
+      selectedOutputIdRef.current = sinkToApply;
+      setSelectedOutputId(sinkToApply);
+
+      if (audioRef.current) {
+        const result = await applyAudioOutputSink(audioRef.current, sinkToApply);
+        if (!result.ok && !result.unsupported) {
+          pushToast({
+            tone: "error",
+            title: "Speaker switch failed",
+            detail: result.error,
+          });
+          return;
+        }
+      }
+
+      const matchedLabel =
+        caps.devices.find((d) => d.deviceId === sinkToApply)?.label ??
+        "System Speaker";
+      setSpeakerOn(true);
+      pushToast({
+        tone: "success",
+        title: "Call audio on Speaker",
+        detail: `Audio output routed to ${matchedLabel}.`,
+      });
+      return;
+    }
+
+    const fallbackSink = caps.defaultDeviceId;
+    selectedOutputIdRef.current = fallbackSink;
+    setSelectedOutputId(fallbackSink);
+    if (audioRef.current) {
+      await applyAudioOutputSink(audioRef.current, fallbackSink);
+    }
+    setSpeakerOn(false);
+    pushToast({
+      tone: "info",
+      title: "Standard audio output restored",
+      detail: "Routed back to default audio output device.",
+    });
+  };
+
+  const handleSelectAudioOutput = async (nextSinkId: string) => {
+    selectedOutputIdRef.current = nextSinkId;
+    setSelectedOutputId(nextSinkId);
+    const chosen = audioOutputs.find((d) => d.deviceId === nextSinkId);
+    setSpeakerOn(
+      Boolean(chosen?.isSpeakerLike || (nextSinkId !== defaultOutputId && chosen))
+    );
+
+    if (audioRef.current) {
+      const res = await applyAudioOutputSink(audioRef.current, nextSinkId);
+      if (!res.ok) {
+        pushToast({
+          tone: res.unsupported ? "info" : "error",
+          title: "Audio output notice",
+          detail: res.error,
+        });
+        return;
+      }
+    }
+    pushToast({
+      tone: "success",
+      title: "Audio output updated",
+      detail: chosen?.label
+        ? `Output switched to ${chosen.label}.`
+        : "Output device updated.",
+    });
   };
 
   const handleToggleHold = async () => {
@@ -1372,53 +1558,56 @@ export default function AuthorizedCallingPage() {
   };
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2.5">
-            <h1 className="text-xl font-bold tracking-tight text-slate-50 sm:text-3xl">
-              SIP Calling
-            </h1>
-            {state?.account && (
-              <span
-                className={`inline-flex items-center rounded-full border px-2.5 py-0.5 font-mono text-xs font-semibold ${
-                  state.account.balanceNumber > 0
-                    ? "border-emerald-500/35 bg-emerald-950/35 text-emerald-300"
-                    : "border-amber-500/35 bg-amber-950/35 text-amber-200"
-                }`}
-              >
-                ${state.account.balance} USD
-              </span>
-            )}
-          </div>
-          <p className="mt-0.5 text-xs text-slate-400 sm:text-sm sm:text-slate-300">
-            WebRTC dialer · Verified Caller IDs &amp; live tariffs
-          </p>
-        </div>
+    <div className="space-y-6 lg:space-y-8 min-w-0">
+      <PageHeader
+        breadcrumbs={[
+          { label: "MyWave", href: "/" },
+          { label: "Workspace" },
+          { label: "SIP Calling" },
+        ]}
+        title="SIP Calling"
+        subtitle="Browser WebRTC dialer · Authorized Caller IDs & live SpoofWave tariffs."
+        titleBadge={
+          state?.account ? (
+            <span
+              className={`inline-flex items-center gap-2 rounded-full border px-3 py-1 font-mono text-xs font-semibold tabular-nums shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] ${
+                state.account.balanceNumber > 0
+                  ? "border-[#22C55E]/35 bg-[#22C55E]/12 text-[#86EFAC]"
+                  : "border-[#F59E0B]/35 bg-[#F59E0B]/12 text-[#FCD34D]"
+              }`}
+            >
+              ${state.account.balance} USD
+            </span>
+          ) : null
+        }
+        actions={
+          <>
+            <ButtonLink
+              href="/diagnostics"
+              variant="info"
+              size="md"
+              className="flex-1 sm:flex-initial"
+            >
+              <Stethoscope className="h-4 w-4" aria-hidden="true" />
+              <span>Diagnostics</span>
+            </ButtonLink>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <Link
-            href="/diagnostics"
-            className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl border border-sky-500/35 bg-sky-950/35 px-3.5 py-2 text-xs font-medium text-sky-200 hover:bg-sky-900/45 sm:flex-initial sm:text-sm"
-          >
-            <Stethoscope className="h-4 w-4" aria-hidden="true" />
-            <span>Diagnostics</span>
-          </Link>
-
-          <button
-            type="button"
-            onClick={() => void loadCallingState()}
-            disabled={loading}
-            className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl border border-[var(--mw-border-strong)] bg-[var(--mw-surface)] px-3.5 py-2 text-xs font-medium text-slate-100 hover:bg-slate-800 disabled:opacity-60 sm:flex-initial sm:text-sm"
-          >
-            <RefreshCw
-              className={`h-4 w-4 ${loading ? "animate-spin" : ""}`}
-              aria-hidden="true"
-            />
-            <span>Sync Status</span>
-          </button>
-        </div>
-      </div>
+            <Button
+              variant="secondary"
+              size="md"
+              onClick={() => void loadCallingState()}
+              disabled={loading}
+              className="flex-1 sm:flex-initial"
+            >
+              <RefreshCw
+                className={`h-4 w-4 ${loading ? "animate-spin" : ""}`}
+                aria-hidden="true"
+              />
+              <span>Sync Status</span>
+            </Button>
+          </>
+        }
+      />
 
       {error && (
         <ProviderNotice
@@ -1449,14 +1638,14 @@ export default function AuthorizedCallingPage() {
 
       {/* Hosted Siperb + SpoofWave SIP Trunk Strip */}
       {(state?.siperb || state?.spoofwaveTrunk) && (
-        <section className="rounded-2xl border border-[var(--mw-border)] bg-[#081020] p-3.5 sm:p-4">
-          <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex items-start gap-2.5 min-w-0">
-              <div className="mt-0.5 rounded-xl border border-sky-500/30 bg-sky-950/35 p-2 text-sky-300 shrink-0">
+        <GlassCard elevation="elevated" padding="compact">
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-start gap-4 min-w-0">
+              <div className="rounded-xl border border-[#3B82F6]/30 bg-[#3B82F6]/12 p-2 text-[var(--mw-accent-bright)] shrink-0">
                 <Server className="h-4 w-4" aria-hidden="true" />
               </div>
               <div className="min-w-0 space-y-1">
-                <div className="flex flex-wrap items-center gap-1.5">
+                <div className="flex flex-wrap items-center gap-2">
                   <StatusBadge
                     variant={
                       isSiperbGateway && state?.siperb?.apiReachable
@@ -1467,6 +1656,7 @@ export default function AuthorizedCallingPage() {
                           ? "info"
                           : "neutral"
                     }
+                    pulse={Boolean(registrationStatus === "registered" || state?.wssConfigured)}
                     label={
                       isSiperbGateway
                         ? state.wssConfigured
@@ -1502,15 +1692,17 @@ export default function AuthorizedCallingPage() {
               </div>
             </div>
 
-            <Link
+            <ButtonLink
               href="/diagnostics"
-              className="hidden sm:inline-flex min-h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-sky-500/35 bg-sky-950/30 px-3 py-1.5 text-xs font-semibold text-sky-200 hover:bg-sky-900/40"
+              variant="info"
+              size="xs"
+              className="hidden sm:inline-flex shrink-0"
             >
               <Stethoscope className="h-3.5 w-3.5" aria-hidden="true" />
               <span>8-Layer Diagnostics</span>
-            </Link>
+            </ButtonLink>
           </div>
-        </section>
+        </GlassCard>
       )}
 
       {/* Incoming Call Notification Banner (when registered UA receives SIP INVITE) */}
@@ -1578,21 +1770,31 @@ export default function AuthorizedCallingPage() {
         </div>
       )}
 
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-        {/* Softphone Dialer Card — First on mobile for instant one-handed dialing, Right column on desktop */}
-        <section className="mw-card order-1 min-w-0 lg:order-2 lg:col-span-5 rounded-2xl border border-[var(--mw-border)] bg-[var(--mw-surface)] p-4 sm:p-5 space-y-4">
-          {/* Compact Live Status, Timer & Connection Quick Bar */}
-          <div className="rounded-2xl border border-[var(--mw-border)] bg-[#081020] p-3.5 space-y-2.5">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+        {/* Layer 2 Focus Hero: Softphone Dialer Card — First on mobile for instant one-handed dialing, Right column on desktop */}
+        <section className="mw-glass-hero order-1 min-w-0 lg:order-2 lg:col-span-5 rounded-2xl border p-4 sm:p-6 space-y-4">
+          {/* Recessed Glass Bay: Live Status, Timer & Connection Quick Bar */}
+          <div className="mw-glass-well rounded-2xl border p-4 space-y-3">
             <div className="sr-only" aria-live="polite">
               {`Call status: ${callStatus.replace("_", " ")}. ${statusDetail}`}
             </div>
 
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-baseline gap-2.5 min-w-0">
-                <p className="text-2xl font-bold font-mono tabular-nums text-slate-50">
+                <p
+                  className={`mw-type-hero font-mono ${
+                    callStatus === "in_call"
+                      ? "text-emerald-300"
+                      : callStatus === "dialing" ||
+                          callStatus === "ringing" ||
+                          callStatus === "connecting_ws"
+                        ? "text-sky-300"
+                        : "text-slate-50"
+                  }`}
+                >
                   {formatSeconds(callSeconds)}
                 </p>
-                <span className="truncate text-xs text-slate-400">
+                <span className="truncate text-xs text-slate-300">
                   {statusDetail}
                 </span>
               </div>
@@ -1660,6 +1862,24 @@ export default function AuthorizedCallingPage() {
                       ? "Checking..."
                       : "Check Mic"}
                 </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => void handleToggleSpeaker()}
+                aria-pressed={speakerOn}
+                className={`inline-flex min-h-9 items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors ${
+                  speakerOn
+                    ? "border-[#22D3EE]/45 bg-[#22D3EE]/15 text-[#A5F3FC] hover:bg-[#22D3EE]/25"
+                    : "border-[var(--mw-border-strong)] bg-white/[0.04] text-slate-200 hover:bg-white/[0.09]"
+                }`}
+              >
+                {speakerOn ? (
+                  <Volume2 className="h-3.5 w-3.5 text-[#22D3EE]" aria-hidden="true" />
+                ) : (
+                  <Volume1 className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
+                )}
+                <span>{speakerOn ? "Speaker On" : "Speaker"}</span>
               </button>
             </div>
 
@@ -1758,12 +1978,12 @@ export default function AuthorizedCallingPage() {
                 </p>
               )}
 
-              <div className="grid grid-cols-2 gap-2 pt-0.5">
+              <div className="grid grid-cols-2 gap-2 pt-1">
                 <button
                   type="button"
                   onClick={() => void handleCheckRate()}
                   disabled={rateLoading || !destination.trim()}
-                  className="min-h-10 rounded-xl border border-[var(--mw-border-strong)] bg-slate-900 px-3 py-2 text-xs font-semibold text-slate-100 hover:bg-slate-800 disabled:opacity-50"
+                  className="min-h-10 rounded-xl border border-[var(--mw-border-strong)] bg-white/[0.04] px-3 py-2 text-xs font-semibold text-slate-100 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] transition-colors hover:bg-white/[0.09] disabled:opacity-50"
                 >
                   {rateLoading ? "Checking..." : "Check Rate"}
                 </button>
@@ -1771,7 +1991,7 @@ export default function AuthorizedCallingPage() {
                   type="button"
                   onClick={() => setHlrConfirmOpen(true)}
                   disabled={!destination.trim() || hlrBusy}
-                  className="min-h-10 rounded-xl border border-sky-500/35 bg-sky-950/35 px-3 py-2 text-xs font-semibold text-sky-200 hover:bg-sky-900/40 disabled:opacity-50"
+                  className="min-h-10 rounded-xl border border-sky-400/30 bg-sky-500/12 px-3 py-2 text-xs font-semibold text-sky-200 shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] transition-colors hover:bg-sky-500/20 disabled:opacity-50"
                 >
                   HLR ($0.01)
                 </button>
@@ -1779,7 +1999,7 @@ export default function AuthorizedCallingPage() {
             </div>
 
             {rateCheckedFor && (
-              <div className="rounded-xl border border-blue-500/30 bg-[#081020] p-3 text-xs">
+              <div className="mw-glass-well rounded-xl border border-blue-400/30 p-3 text-xs">
                 {rateMatch ? (
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="text-slate-200">
@@ -1799,7 +2019,7 @@ export default function AuthorizedCallingPage() {
             )}
 
             {hlrJob && (
-              <div className="rounded-xl border border-sky-500/30 bg-[#081020] p-3 text-xs space-y-1.5">
+              <div className="mw-glass-well rounded-xl border border-sky-400/30 p-3 text-xs space-y-1.5">
                 <div className="flex items-center justify-between">
                   <span className="font-semibold text-sky-300">
                     HLR Job #{hlrJob.job.id.slice(0, 10)}…
@@ -1846,7 +2066,7 @@ export default function AuthorizedCallingPage() {
                     aria-label="Backspace digit"
                     disabled={isActiveCall || !destination}
                     onClick={() => setDestination((prev) => prev.slice(0, -1))}
-                    className="inline-flex min-h-8 min-w-9 items-center justify-center rounded-lg border border-[var(--mw-border)] bg-[#081020] px-2 text-slate-200 hover:bg-slate-800 disabled:opacity-40"
+                    className="inline-flex min-h-8 min-w-9 items-center justify-center rounded-lg border border-[var(--mw-border)] bg-white/[0.04] px-2 text-slate-200 transition-colors hover:bg-white/[0.1] disabled:opacity-40"
                   >
                     <Delete className="h-3.5 w-3.5" aria-hidden="true" />
                   </button>
@@ -1866,7 +2086,7 @@ export default function AuthorizedCallingPage() {
                       disabled={disabled}
                       onClick={() => void handleKeypadPress(key)}
                       aria-label={sub ? `Dial ${key} ${sub}` : `Dial ${key}`}
-                      className="mw-touch-key flex min-h-14 flex-col items-center justify-center rounded-2xl border border-[var(--mw-border)] bg-[#081020] py-1.5 hover:border-blue-500/45 hover:bg-slate-800 disabled:opacity-45"
+                      className="mw-touch-key flex min-h-14 flex-col items-center justify-center rounded-2xl border border-[var(--mw-border)] py-1.5 disabled:opacity-45"
                     >
                       <span className="text-lg font-semibold font-mono text-slate-100 leading-tight">
                         {key}
@@ -1889,7 +2109,7 @@ export default function AuthorizedCallingPage() {
                 disabled={
                   !sipSupportsConnection || !callerPermittedForCall || isActiveCall
                 }
-                className="inline-flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl bg-blue-600 px-5 py-3 text-base font-semibold text-white shadow-lg shadow-blue-950/40 hover:bg-blue-500 disabled:cursor-not-allowed disabled:opacity-50"
+                className="inline-flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-blue-600 to-sky-500 px-6 py-3 text-base font-semibold text-white shadow-[0_8px_24px_-4px_rgba(37,99,235,0.5),inset_0_1px_0_rgba(255,255,255,0.22)] transition-all hover:from-blue-500 hover:to-sky-400 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 <PhoneCall className="h-5 w-5" aria-hidden="true" />
                 <span>
@@ -1911,7 +2131,7 @@ export default function AuthorizedCallingPage() {
                 </span>
               </button>
 
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-4 gap-2">
                 <button
                   type="button"
                   onClick={() => void handleToggleHold()}
@@ -1919,12 +2139,12 @@ export default function AuthorizedCallingPage() {
                     (callStatus !== "in_call" && callStatus !== "on_hold") || holdBusy
                   }
                   aria-pressed={onHold}
-                  className="inline-flex min-h-12 items-center justify-center gap-1.5 rounded-xl border border-[var(--mw-border-strong)] bg-slate-900 px-2 py-2 text-xs font-medium text-slate-100 hover:bg-slate-800 disabled:opacity-45 sm:text-sm"
+                  className="inline-flex min-h-12 flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 rounded-xl border border-[var(--mw-border-strong)] bg-white/[0.04] px-2 py-2 text-[11px] sm:text-xs font-medium text-slate-100 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] transition-colors hover:bg-white/[0.09] disabled:opacity-45"
                 >
                   {onHold ? (
-                    <Play className="h-4 w-4 text-emerald-400" aria-hidden="true" />
+                    <Play className="h-4 w-4 text-emerald-400 shrink-0" aria-hidden="true" />
                   ) : (
-                    <Pause className="h-4 w-4 text-amber-400" aria-hidden="true" />
+                    <Pause className="h-4 w-4 text-amber-400 shrink-0" aria-hidden="true" />
                   )}
                   <span>{onHold ? "Resume" : "Hold"}</span>
                 </button>
@@ -1934,23 +2154,41 @@ export default function AuthorizedCallingPage() {
                   onClick={handleToggleMute}
                   disabled={callStatus !== "in_call" && callStatus !== "on_hold"}
                   aria-pressed={muted}
-                  className="inline-flex min-h-12 items-center justify-center gap-1.5 rounded-xl border border-[var(--mw-border-strong)] bg-slate-900 px-2 py-2 text-xs font-medium text-slate-100 hover:bg-slate-800 disabled:opacity-45 sm:text-sm"
+                  className="inline-flex min-h-12 flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 rounded-xl border border-[var(--mw-border-strong)] bg-white/[0.04] px-2 py-2 text-[11px] sm:text-xs font-medium text-slate-100 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] transition-colors hover:bg-white/[0.09] disabled:opacity-45"
                 >
                   {muted ? (
-                    <MicOff className="h-4 w-4 text-amber-400" aria-hidden="true" />
+                    <MicOff className="h-4 w-4 text-amber-400 shrink-0" aria-hidden="true" />
                   ) : (
-                    <Mic className="h-4 w-4 text-emerald-400" aria-hidden="true" />
+                    <Mic className="h-4 w-4 text-emerald-400 shrink-0" aria-hidden="true" />
                   )}
                   <span>{muted ? "Unmute" : "Mute"}</span>
                 </button>
 
                 <button
                   type="button"
+                  onClick={() => void handleToggleSpeaker()}
+                  aria-pressed={speakerOn}
+                  className={`inline-flex min-h-12 flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 rounded-xl border px-2 py-2 text-[11px] sm:text-xs font-medium transition-all ${
+                    speakerOn
+                      ? "border-[#22D3EE]/50 bg-[#22D3EE]/15 text-[#A5F3FC] shadow-[0_0_16px_-6px_rgba(34,211,238,0.45),inset_0_1px_0_rgba(255,255,255,0.12)] hover:bg-[#22D3EE]/22"
+                      : "border-[var(--mw-border-strong)] bg-white/[0.04] text-slate-100 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] hover:bg-white/[0.09]"
+                  }`}
+                >
+                  {speakerOn ? (
+                    <Volume2 className="h-4 w-4 text-[#22D3EE] shrink-0" aria-hidden="true" />
+                  ) : (
+                    <Volume1 className="h-4 w-4 text-slate-400 shrink-0" aria-hidden="true" />
+                  )}
+                  <span>Speaker</span>
+                </button>
+
+                <button
+                  type="button"
                   onClick={() => void handleHangUp()}
                   disabled={!isActiveCall}
-                  className="inline-flex min-h-12 items-center justify-center gap-1.5 rounded-xl bg-rose-600 px-2 py-2 text-xs font-semibold text-white hover:bg-rose-500 disabled:opacity-45 sm:text-sm"
+                  className="inline-flex min-h-12 flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 rounded-xl bg-gradient-to-b from-rose-500 to-rose-600 px-2 py-2 text-[11px] sm:text-xs font-semibold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.2)] transition-colors hover:from-rose-400 hover:to-rose-500 disabled:opacity-45"
                 >
-                  <PhoneOff className="h-4 w-4" aria-hidden="true" />
+                  <PhoneOff className="h-4 w-4 shrink-0" aria-hidden="true" />
                   <span>End</span>
                 </button>
               </div>
@@ -1958,37 +2196,40 @@ export default function AuthorizedCallingPage() {
           </form>
         </section>
 
-        {/* Line Settings, Plans & Telemetry Column — Collapsible on Mobile, Always Open on Desktop */}
-        <div className="order-2 min-w-0 lg:order-1 lg:col-span-7 space-y-5">
+        {/* Layer 1 Elevated Setup & Telemetry Column — Collapsible on Mobile, Always Open on Desktop */}
+        <div className="order-2 min-w-0 lg:order-1 lg:col-span-7 space-y-6">
           <button
             type="button"
             onClick={() => setMobileSetupOpen((prev) => !prev)}
             aria-expanded={mobileSetupOpen}
-            className="flex min-h-12 w-full max-w-full items-center justify-between gap-3 rounded-2xl border border-[var(--mw-border-strong)] bg-[var(--mw-surface)] px-4 py-3 text-left lg:hidden"
+            className="glass-panel flex min-h-12 w-full max-w-full items-center justify-between gap-4 rounded-2xl border px-4 py-3 text-left lg:hidden"
           >
             <div className="min-w-0 flex-1 overflow-hidden">
-              <p className="text-sm font-semibold text-slate-100">
+              <p className="text-sm font-semibold text-[var(--mw-text)]">
                 Line Settings, Plans &amp; Telemetry
               </p>
-              <p className="truncate text-xs text-slate-400">
+              <p className="truncate text-xs text-[var(--mw-text-secondary)]">
                 SIP #{selectedSipObj?.id ?? "—"} · Plan #{state?.account?.planId ?? "—"} ·{" "}
                 {transportStatus.toUpperCase()} / {registrationStatus.toUpperCase()}
               </p>
             </div>
             {mobileSetupOpen ? (
-              <ChevronUp className="h-5 w-5 shrink-0 text-sky-400" aria-hidden="true" />
+              <ChevronUp className="h-5 w-5 shrink-0 text-[var(--mw-accent-bright)]" aria-hidden="true" />
             ) : (
-              <ChevronDown className="h-5 w-5 shrink-0 text-sky-400" aria-hidden="true" />
+              <ChevronDown className="h-5 w-5 shrink-0 text-[var(--mw-accent-bright)]" aria-hidden="true" />
             )}
           </button>
 
-          <div className={mobileSetupOpen ? "min-w-0 space-y-5" : "hidden min-w-0 space-y-5 lg:block"}>
+          <div className={mobileSetupOpen ? "min-w-0 space-y-6" : "hidden min-w-0 space-y-6 lg:block"}>
             {/* Card 1: SIP Line, Caller ID, Plan & Prefix */}
-            <section className="mw-card min-w-0 rounded-2xl border border-[var(--mw-border)] bg-[var(--mw-surface)] p-4 sm:p-5 space-y-5">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2 className="text-base font-semibold text-slate-100">
-                  Authorized Call Setup
-                </h2>
+            <GlassCard elevation="elevated" padding="default" className="space-y-6">
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div>
+                  <p className="mw-type-label">Trunk &amp; Routing</p>
+                  <h2 className="mw-type-section mt-1">
+                    Authorized Call Setup
+                  </h2>
+                </div>
                 {state?.wssConfigured ? (
                   <StatusBadge
                     variant="success"
@@ -2092,23 +2333,23 @@ export default function AuthorizedCallingPage() {
                 </div>
               </div>
 
-              {/* Active Caller ID Banner + Inline Display Name Edit */}
-              <div className="rounded-xl border border-[var(--mw-border-strong)] bg-[#081020] p-3.5 space-y-2.5">
+              {/* Active Caller ID Recessed Glass Bay + Inline Display Name Edit */}
+              <div className="mw-glass-well rounded-xl border border-[var(--mw-border-strong)] p-4 space-y-3">
                 {selectedCallerObj ? (
                   <>
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex flex-wrap items-center gap-2 min-w-0">
                         <span
-                          className="h-2 w-2 rounded-full bg-emerald-400 shrink-0"
+                          className="h-2 w-2 rounded-full bg-[#22C55E] shrink-0"
                           aria-hidden="true"
                         />
-                        <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                        <span className="text-xs font-medium text-[var(--mw-text-secondary)]">
                           Active Caller ID
                         </span>
-                        <span className="font-mono text-sm font-bold text-sky-300">
+                        <span className="font-mono text-sm font-semibold text-[var(--mw-accent-bright)]">
                           {selectedCallerObj.formatted}
                         </span>
-                        <span className="text-xs font-semibold text-slate-100 truncate">
+                        <span className="text-xs font-medium text-[var(--mw-text)] truncate">
                           ({selectedCallerObj.label})
                         </span>
                         <StatusBadge
@@ -2118,7 +2359,6 @@ export default function AuthorizedCallingPage() {
                               ? "Verified by SpoofWave"
                               : "Assigned by SIP account · No extra verification needed"
                           }
-                          className="!whitespace-normal text-left max-w-full sm:!whitespace-nowrap"
                         />
                       </div>
 
@@ -2236,7 +2476,7 @@ export default function AuthorizedCallingPage() {
               </div>
 
               {/* Plan Selector + Optional 5-Digit Prefix */}
-              <div className="grid grid-cols-1 gap-4 rounded-xl border border-[var(--mw-border)] bg-[#081020] p-4 sm:grid-cols-12 sm:items-end">
+              <div className="mw-glass-well grid grid-cols-1 gap-4 rounded-xl border p-4 sm:grid-cols-12 sm:items-end">
                 <div className="min-w-0 sm:col-span-6">
                   <label
                     htmlFor={planSelectId}
@@ -2272,19 +2512,25 @@ export default function AuthorizedCallingPage() {
                       selectedPlanId === String(state?.account?.planId) ||
                       isActiveCall
                     }
-                    className="min-h-12 w-full rounded-xl border border-[var(--mw-border-strong)] bg-slate-900 px-3 py-2 text-xs font-semibold text-slate-100 hover:bg-slate-800 disabled:opacity-50"
+                    className="min-h-12 w-full rounded-xl border border-[var(--mw-border-strong)] bg-white/[0.04] px-3 py-2 text-xs font-semibold text-slate-100 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] transition-colors hover:bg-white/[0.09] disabled:opacity-50"
                   >
                     Apply
                   </button>
                 </div>
 
                 <div className="min-w-0 sm:col-span-4">
-                  <label
-                    htmlFor={planPrefixInputId}
-                    className="block text-[11px] font-medium text-slate-400"
-                  >
-                    Optional 5-Digit Prefix
-                  </label>
+                  <div className="flex items-center justify-between gap-2">
+                    <label
+                      htmlFor={planPrefixInputId}
+                      className="block text-[11px] font-medium text-[var(--mw-text-secondary)]"
+                    >
+                      Optional 5-Digit Prefix
+                    </label>
+                    <Toggletip
+                      label="About Optional 5-Digit Plan Prefix"
+                      content="Optional SpoofWave routing prefix prepended before E.164 digits when targeting a custom plan route (exactly 5 digits, digits 0–9 only)."
+                    />
+                  </div>
                   <input
                     id={planPrefixInputId}
                     type="text"
@@ -2309,71 +2555,74 @@ export default function AuthorizedCallingPage() {
                   )}
                 </div>
               </div>
-            </section>
+            </GlassCard>
 
             {/* Card 2: Detailed WebRTC Signal & Media Telemetry */}
-            <section className="mw-card rounded-2xl border border-[var(--mw-border)] bg-[var(--mw-surface)] p-4 sm:p-5 space-y-4">
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <Activity className="h-4 w-4 text-sky-400" aria-hidden="true" />
-                  <h2 className="text-base font-semibold text-slate-100">
-                    WebPhone Signal Telemetry
-                  </h2>
+            <GlassCard elevation="elevated" padding="default" className="space-y-4">
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div className="flex items-start gap-2">
+                  <Activity className="mt-1 h-4 w-4 text-[var(--mw-accent-bright)] shrink-0" aria-hidden="true" />
+                  <div>
+                    <p className="mw-type-label">Media &amp; Transport</p>
+                    <h2 className="mw-type-section mt-0.5">
+                      WebPhone Signal Telemetry
+                    </h2>
+                  </div>
                 </div>
                 {state?.webrtc?.maxCallDurationSeconds && (
-                  <span className="inline-flex items-center gap-1 text-xs text-slate-400">
+                  <span className="inline-flex items-center gap-1 text-xs text-[var(--mw-text-secondary)]">
                     <Clock className="h-3.5 w-3.5" aria-hidden="true" />
                     Limit {Math.round(state.webrtc.maxCallDurationSeconds / 60)}m
                   </span>
                 )}
               </div>
 
-              <div className="grid grid-cols-2 gap-2.5 text-xs sm:grid-cols-4">
-                <div className="rounded-xl border border-[var(--mw-border)] bg-[#081020] p-3">
-                  <span className="block text-[11px] text-slate-400">WSS Transport</span>
+              <div className="grid grid-cols-2 gap-4 text-xs sm:grid-cols-4">
+                <div className="mw-glass-well rounded-xl border p-4">
+                  <span className="block text-[11px] font-medium text-[var(--mw-text-secondary)]">WSS Transport</span>
                   <span
-                    className={`mt-0.5 block font-semibold ${
+                    className={`mt-1 block font-semibold ${
                       transportStatus === "connected"
-                        ? "text-emerald-300"
+                        ? "text-[#86EFAC]"
                         : transportStatus === "error"
-                          ? "text-rose-300"
-                          : "text-slate-200"
+                          ? "text-[#FDA4AF]"
+                          : "text-[var(--mw-text)]"
                     }`}
                   >
                     {transportStatus.toUpperCase()}
                   </span>
                 </div>
-                <div className="rounded-xl border border-[var(--mw-border)] bg-[#081020] p-3">
-                  <span className="block text-[11px] text-slate-400">SIP Registration</span>
+                <div className="mw-glass-well rounded-xl border p-4">
+                  <span className="block text-[11px] font-medium text-[var(--mw-text-secondary)]">SIP Registration</span>
                   <span
-                    className={`mt-0.5 block font-semibold ${
+                    className={`mt-1 block font-semibold ${
                       registrationStatus === "registered"
-                        ? "text-emerald-300"
+                        ? "text-[#86EFAC]"
                         : registrationStatus === "failed"
-                          ? "text-rose-300"
-                          : "text-slate-200"
+                          ? "text-[#FDA4AF]"
+                          : "text-[var(--mw-text)]"
                     }`}
                   >
                     {registrationStatus.toUpperCase()}
                   </span>
                 </div>
-                <div className="rounded-xl border border-[var(--mw-border)] bg-[#081020] p-3">
-                  <span className="block text-[11px] text-slate-400">Microphone</span>
+                <div className="mw-glass-well rounded-xl border p-4">
+                  <span className="block text-[11px] font-medium text-[var(--mw-text-secondary)]">Microphone</span>
                   <span
-                    className={`mt-0.5 block font-semibold ${
+                    className={`mt-1 block font-semibold ${
                       micStatus === "granted"
-                        ? "text-emerald-300"
+                        ? "text-[#86EFAC]"
                         : micStatus === "denied" || micStatus === "insecure_context"
-                          ? "text-rose-300"
-                          : "text-amber-200"
+                          ? "text-[#FDA4AF]"
+                          : "text-[#FCD34D]"
                     }`}
                   >
                     {micStatus.replace("_", " ").toUpperCase()}
                   </span>
                 </div>
-                <div className="rounded-xl border border-[var(--mw-border)] bg-[#081020] p-3">
-                  <span className="block text-[11px] text-slate-400">ICE / STUN</span>
-                  <span className="mt-0.5 block font-semibold text-sky-200">
+                <div className="mw-glass-well rounded-xl border p-4">
+                  <span className="block text-[11px] font-medium text-[var(--mw-text-secondary)]">ICE / STUN</span>
+                  <span className="mt-1 block font-semibold text-[#A5F3FC]">
                     {iceStatus !== "idle"
                       ? iceStatus.toUpperCase()
                       : state?.webrtc?.iceSummary.iceServersCount
@@ -2383,13 +2632,80 @@ export default function AuthorizedCallingPage() {
                 </div>
               </div>
 
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-500/25 bg-emerald-950/20 p-3 text-xs text-emerald-200">
-                <div className="flex items-start gap-2">
+              {/* Speaker / Audio Output Routing Selector */}
+              <div className="mw-glass-well rounded-xl border p-4 space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <label
+                      htmlFor={audioOutputSelectId}
+                      className="text-xs font-medium text-[var(--mw-text-secondary)]"
+                    >
+                      Speaker / Audio Output Device
+                    </label>
+                    <Toggletip
+                      label="About speaker & audio output routing"
+                      content="Desktop and Android browsers supporting Web Audio setSinkId switch directly between your built-in speaker, headphones, or Bluetooth audio. On iOS/Safari, loudspeaker routing uses the OS audio sheet during live calls."
+                    />
+                  </div>
+                  <StatusBadge
+                    variant={speakerOn ? "info" : "neutral"}
+                    label={
+                      speakerOn
+                        ? "Speaker Active"
+                        : setSinkIdSupported
+                          ? "Default Output"
+                          : "OS Audio Routing"
+                    }
+                  />
+                </div>
+
+                {setSinkIdSupported && audioOutputs.length > 0 ? (
+                  <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                    <select
+                      id={audioOutputSelectId}
+                      value={selectedOutputId}
+                      onChange={(e) => void handleSelectAudioOutput(e.target.value)}
+                      className="mw-select min-h-11 w-full min-w-0 flex-1 text-base sm:text-sm"
+                    >
+                      {audioOutputs.map((out) => (
+                        <option key={out.deviceId} value={out.deviceId}>
+                          {out.label}
+                          {out.isSpeakerLike ? " (Speaker)" : ""}
+                        </option>
+                      ))}
+                    </select>
+                    {selectOutputSupported && (
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => {
+                          void promptBrowserAudioOutputPicker().then(async (picked) => {
+                            if (!picked) return;
+                            await refreshAudioOutputs();
+                            await handleSelectAudioOutput(picked.deviceId);
+                          });
+                        }}
+                      >
+                        Choose Output
+                      </Button>
+                    )}
+                  </div>
+                ) : (
+                  <p className="text-xs text-[var(--mw-text-secondary)] [overflow-wrap:anywhere]">
+                    {setSinkIdSupported
+                      ? "Grant microphone access (`Check Mic`) to enumerate named speakers/headsets, or tap Speaker during a call."
+                      : "This browser delegates speaker vs. earpiece switching to your operating system's call audio sheet."}
+                  </p>
+                )}
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#22C55E]/25 bg-[#22C55E]/10 p-4 text-xs text-[#86EFAC]">
+                <div className="flex items-start gap-2 min-w-0">
                   <ShieldCheck
-                    className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400"
+                    className="mt-0.5 h-4 w-4 shrink-0 text-[#22C55E]"
                     aria-hidden="true"
                   />
-                  <span>
+                  <span className="min-w-0 [overflow-wrap:anywhere]">
                     {micDetail} · SpoofWave balance:{" "}
                     <strong className="font-mono">
                       {state?.account ? `$${state.account.balance} USD` : "—"}
@@ -2398,40 +2714,40 @@ export default function AuthorizedCallingPage() {
                 </div>
                 <Link
                   href="/diagnostics"
-                  className="font-semibold text-sky-300 underline underline-offset-2 hover:text-sky-200"
+                  className="font-semibold text-[var(--mw-accent-bright)] underline underline-offset-2 hover:text-cyan-200"
                 >
                   Open Diagnostics
                 </Link>
               </div>
-            </section>
+            </GlassCard>
           </div>
         </div>
-        <audio ref={audioRef} autoPlay className="hidden" />
+        <audio ref={audioRef} autoPlay playsInline className="hidden" />
       </div>
 
       {/* Recent Session Calls & Provider CDR Notice (Stackable Cards on Mobile) */}
-      <section className="mw-card rounded-2xl border border-[var(--mw-border)] bg-[var(--mw-surface)] p-4 sm:p-5 space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <History className="h-4 w-4 text-sky-400" aria-hidden="true" />
-            <h2 className="text-base font-semibold text-slate-100">
-              Recent Browser Session Calls
-            </h2>
+      <GlassCard elevation="elevated" padding="default" className="space-y-4">
+        <div className="flex flex-wrap items-end justify-between gap-2">
+          <div className="flex items-start gap-2">
+            <History className="mt-1 h-4 w-4 text-[var(--mw-accent-bright)] shrink-0" aria-hidden="true" />
+            <div>
+              <p className="mw-type-label">Local Session Log</p>
+              <h2 className="mw-type-section mt-0.5">
+                Recent Browser Session Calls
+              </h2>
+            </div>
           </div>
-          <Link
-            href="/call-history"
-            className="text-xs font-semibold text-sky-400 underline underline-offset-2 hover:text-sky-300"
-          >
+          <ButtonLink href="/call-history" variant="ghost" size="xs">
             Provider Call History (/call-history)
-          </Link>
+          </ButtonLink>
         </div>
 
         {callHistory.length === 0 ? (
-          <p className="rounded-xl border border-[var(--mw-border)] bg-[#081020] p-4 text-xs text-slate-400">
-            No WebRTC calls placed in this browser session yet. Live SIP call attempts (with
-            actual SIP status codes and duration) appear here automatically — SpoofWave does
-            not expose a REST CDR listing endpoint.
-          </p>
+          <EmptyState
+            icon={History}
+            title="No browser WebRTC calls placed in this session yet"
+            description="Live SIP call attempts (with actual SIP status codes and duration) appear here automatically — SpoofWave does not expose a REST CDR listing endpoint."
+          />
         ) : (
           <div className="table-wrapper">
             <table className="mw-table mw-table-stackable">
@@ -2485,7 +2801,7 @@ export default function AuthorizedCallingPage() {
             </table>
           </div>
         )}
-      </section>
+      </GlassCard>
 
       <dialog
         ref={manageDialogRef}

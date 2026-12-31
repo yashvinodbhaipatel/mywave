@@ -20,6 +20,11 @@ import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { ProviderNotice } from "@/components/ProviderNotice";
 import { StatusBadge } from "@/components/StatusBadge";
 import { useToast } from "@/components/ToastProvider";
+import { Button } from "@/components/ui/Button";
+import { EmptyState } from "@/components/ui/EmptyState";
+import { GlassCard } from "@/components/ui/GlassCard";
+import { PageHeader } from "@/components/ui/PageHeader";
+import { SkeletonRows } from "@/components/ui/Skeleton";
 import {
   resolveAutoCallerIdForSipAccount,
   type CallerIdInventoryItem,
@@ -89,7 +94,7 @@ function renderOriginBadges(sources: CallerIdInventoryItem["sources"]) {
   const isEnv = sources.includes("env_allowlist");
 
   return (
-    <div className="flex flex-wrap gap-1.5">
+    <div className="flex flex-wrap justify-end gap-1.5 sm:justify-start min-w-0">
       {isProvider && <StatusBadge variant="info" label="Assigned by SIP account" />}
       {isSaved && <StatusBadge variant="neutral" label="Dashboard Saved" />}
       {isEnv && <StatusBadge variant="success" label="Env Allowlist" />}
@@ -489,8 +494,8 @@ export function CallerIdManager({
       noValidate
       className={
         isInline
-          ? "rounded-xl border border-blue-500/35 bg-[#081020] p-4 space-y-4"
-          : "p-6 space-y-5"
+          ? "mw-glass-well rounded-xl border border-blue-400/35 p-4 space-y-4"
+          : "p-6 space-y-6"
       }
     >
       <div className="flex items-start justify-between gap-4">
@@ -654,69 +659,89 @@ export function CallerIdManager({
   );
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-8 min-w-0">
       {/* Header Row */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          {mode === "page" ? (
-            <h1 className="text-2xl font-bold tracking-tight text-slate-50 sm:text-3xl">
-              Caller ID Management
-            </h1>
-          ) : (
-            <div className="flex items-center gap-3">
-              <h2 className="text-lg font-bold tracking-tight text-slate-50">
-                Manage Caller IDs
-              </h2>
+      {mode === "page" ? (
+        <PageHeader
+          breadcrumbs={[
+            { label: "MyWave", href: "/" },
+            { label: "Voice & Trunks" },
+            { label: "Caller IDs" },
+          ]}
+          title="Caller ID Management"
+          subtitle="Add, edit, delete, refresh from SpoofWave, and set authorized defaults."
+          actions={
+            <>
+              <Button variant="primary" size="md" onClick={openAddForm}>
+                <Plus className="h-4 w-4" aria-hidden="true" />
+                <span>Add Caller ID</span>
+              </Button>
+              <Button
+                variant="secondary"
+                size="md"
+                onClick={() => void handleRefresh()}
+                disabled={loading || refreshing}
+              >
+                <RefreshCw
+                  className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`}
+                  aria-hidden="true"
+                />
+                <span>{refreshing ? "Syncing..." : "Refresh from SpoofWave"}</span>
+              </Button>
+            </>
+          }
+        />
+      ) : (
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <div className="flex items-center gap-2">
+              <h2 className="mw-type-section">Manage Caller IDs</h2>
               <Link
                 href="/caller-ids"
                 onClick={onCloseModal}
-                className="inline-flex items-center gap-1 text-xs font-medium text-sky-400 hover:text-sky-300"
+                className="inline-flex items-center gap-1 text-xs font-medium text-[var(--mw-accent-bright)] hover:text-cyan-200"
               >
                 <span>Full Page</span>
                 <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
               </Link>
             </div>
-          )}
-          <p className="mt-1 text-sm text-slate-300">
-            Add, edit, delete, refresh from SpoofWave, and set authorized defaults.
-          </p>
-        </div>
+            <p className="mw-type-supporting-sm mt-1">
+              Add, edit, delete, refresh from SpoofWave, and set authorized defaults.
+            </p>
+          </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
-          <button
-            type="button"
-            onClick={openAddForm}
-            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-500"
-          >
-            <Plus className="h-4 w-4" aria-hidden="true" />
-            <span>Add Caller ID</span>
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button variant="primary" size="md" onClick={openAddForm}>
+              <Plus className="h-4 w-4" aria-hidden="true" />
+              <span>Add Caller ID</span>
+            </Button>
 
-          <button
-            type="button"
-            onClick={() => void handleRefresh()}
-            disabled={loading || refreshing}
-            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-[var(--mw-border-strong)] bg-[var(--mw-surface)] px-4 py-2 text-sm font-medium text-slate-100 hover:bg-slate-800 disabled:opacity-60"
-          >
-            <RefreshCw
-              className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`}
-              aria-hidden="true"
-            />
-            <span>{refreshing ? "Syncing..." : "Refresh from SpoofWave"}</span>
-          </button>
-
-          {mode === "modal" && onCloseModal && (
-            <button
-              type="button"
-              onClick={onCloseModal}
-              aria-label="Close Caller ID manager"
-              className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-[var(--mw-border-strong)] bg-slate-900 text-slate-300 hover:bg-slate-800 hover:text-white"
+            <Button
+              variant="secondary"
+              size="md"
+              onClick={() => void handleRefresh()}
+              disabled={loading || refreshing}
             >
-              <X className="h-5 w-5" aria-hidden="true" />
-            </button>
-          )}
+              <RefreshCw
+                className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`}
+                aria-hidden="true"
+              />
+              <span>{refreshing ? "Syncing..." : "Refresh from SpoofWave"}</span>
+            </Button>
+
+            {onCloseModal && (
+              <button
+                type="button"
+                onClick={onCloseModal}
+                aria-label="Close Caller ID manager"
+                className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-[var(--mw-border-strong)] bg-white/[0.045] text-[var(--mw-text-secondary)] hover:bg-white/[0.09] hover:text-[var(--mw-text)]"
+              >
+                <X className="h-5 w-5" aria-hidden="true" />
+              </button>
+            )}
+          </div>
         </div>
-      </div>
+      )}
 
       {/* Inline Add/Edit & Confirmations when inside modal mode (avoids nested <dialog>) */}
       {mode === "modal" && formOpen && renderFormBody(true)}
@@ -791,7 +816,7 @@ export function CallerIdManager({
       )}
 
       {mode === "page" && (
-        <div className="grid gap-4 lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
           <ProviderNotice
             tone="info"
             title="SIP Caller ID Assignment Rules"
@@ -805,17 +830,17 @@ export function CallerIdManager({
             ]}
           />
 
-          <aside className="rounded-xl border border-blue-500/30 bg-blue-950/20 p-4 text-slate-100">
-            <div className="flex items-start gap-3">
+          <aside className="mw-glass-panel min-w-0 rounded-2xl border p-4 text-slate-100">
+            <div className="flex items-start gap-3 min-w-0">
               <DatabaseZap
                 className="mt-0.5 h-5 w-5 shrink-0 text-sky-400"
                 aria-hidden="true"
               />
-              <div>
+              <div className="min-w-0 flex-1">
                 <h2 className="text-sm font-semibold">
                   V1 No-Database Storage (Signed Cookie)
                 </h2>
-                <p className="mt-1 text-xs leading-relaxed text-slate-300">
+                <p className="mt-1 text-xs leading-relaxed text-slate-300 [overflow-wrap:anywhere]">
                   {data?.storageInfo?.persistenceNote ??
                     "Saved Caller IDs are stored in an HMAC-SHA256 signed HTTP-only cookie without a database. Data persists across Vercel cold starts on this browser (up to 25 entries / ~4 KB) and does not sync across separate browsers or devices."}
                 </p>
@@ -842,20 +867,20 @@ export function CallerIdManager({
       )}
 
       {/* Management Table */}
-      <section className="mw-card rounded-2xl border border-[var(--mw-border)] bg-[var(--mw-surface)] p-5 space-y-4">
+      <GlassCard elevation="elevated" padding="default" className="space-y-4">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-center gap-2">
-            <BadgeCheck className="h-5 w-5 text-sky-400" aria-hidden="true" />
+          <div className="flex items-center gap-2 min-w-0">
+            <BadgeCheck className="h-5 w-5 text-sky-400 shrink-0" aria-hidden="true" />
             <h2
               id={tableCaptionId}
-              className="text-base font-semibold text-slate-100"
+              className="mw-type-card-title min-w-0"
             >
               Saved & Authorized Caller IDs ({inventory.length})
             </h2>
           </div>
 
           {sipAccounts.length > 0 && (
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2 min-w-0">
               <label
                 htmlFor={targetSipSelectId}
                 className="text-xs font-medium text-slate-300 whitespace-nowrap"
@@ -866,7 +891,7 @@ export function CallerIdManager({
                 id={targetSipSelectId}
                 value={targetSipId}
                 onChange={(e) => setTargetSipId(e.target.value)}
-                className="mw-select min-h-10 py-1.5 text-xs"
+                className="mw-select min-h-10 min-w-0 max-w-full flex-1 sm:flex-initial py-1.5 text-xs"
               >
                 {sipAccounts.map((acc) => (
                   <option key={acc.id} value={String(acc.id)}>
@@ -879,8 +904,8 @@ export function CallerIdManager({
         </div>
 
         {!loading && (
-          <div className="rounded-xl border border-[var(--mw-border-strong)] bg-[#081020] px-4 py-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex flex-wrap items-center gap-2 text-xs">
+          <div className="mw-glass-well min-w-0 rounded-xl border border-[var(--mw-border-strong)] p-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex flex-wrap items-center gap-2 text-xs min-w-0 flex-1">
               <span className="font-semibold text-slate-300">
                 Active Caller ID{selectedSipObj ? ` (SIP #${selectedSipObj.id})` : ""}:
               </span>
@@ -889,13 +914,12 @@ export function CallerIdManager({
                   <span className="font-mono font-semibold text-sky-300">
                     {activeCallerForSip.formatted}
                   </span>
-                  <span className="text-slate-200 font-medium">
+                  <span className="text-slate-200 font-medium [overflow-wrap:anywhere]">
                     — {activeCallerForSip.label}
                   </span>
                   <StatusBadge
                     variant="success"
                     label="Assigned by SIP account · No extra verification needed"
-                    className="whitespace-normal text-left sm:whitespace-nowrap"
                   />
                 </>
               ) : (
@@ -918,32 +942,19 @@ export function CallerIdManager({
         )}
 
         {loading ? (
-          <div
-            aria-busy="true"
-            aria-hidden="true"
-            className="mw-skeleton space-y-2 py-2"
-          >
-            <div className="mw-skeleton-bar h-12 w-full" />
-            <div className="mw-skeleton-bar h-12 w-full" />
-          </div>
+          <SkeletonRows rows={3} />
         ) : inventory.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-[var(--mw-border-strong)] bg-[#081020] p-8 text-center space-y-3">
-            <p className="text-sm font-semibold text-slate-100">
-              No saved Caller IDs yet
-            </p>
-            <p className="mx-auto max-w-md text-xs leading-relaxed text-slate-300">
-              Click <strong>Add Caller ID</strong> above to save an E.164 phone
-              number and custom label directly from the dashboard.
-            </p>
-            <button
-              type="button"
-              onClick={openAddForm}
-              className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-xs font-semibold text-white hover:bg-blue-500"
-            >
-              <Plus className="h-4 w-4" aria-hidden="true" />
-              <span>Add Caller ID</span>
-            </button>
-          </div>
+          <EmptyState
+            icon={BadgeCheck}
+            title="No saved Caller IDs yet"
+            description="Click Add Caller ID above to save an E.164 phone number and custom label directly from the dashboard."
+            action={
+              <Button variant="primary" size="sm" onClick={openAddForm}>
+                <Plus className="h-4 w-4" aria-hidden="true" />
+                <span>Add Caller ID</span>
+              </Button>
+            }
+          />
         ) : (
           <div
             tabIndex={0}
@@ -1053,7 +1064,7 @@ export function CallerIdManager({
             </table>
           </div>
         )}
-      </section>
+      </GlassCard>
 
       {/* Current SIP Account Assignments from SpoofWave (Full Page Mode) */}
       {mode === "page" && (

@@ -2,6 +2,7 @@
 
 import React, { useEffect, useId, useRef } from "react";
 import { AlertTriangle, X } from "lucide-react";
+import { Button } from "./ui/Button";
 
 interface ConfirmDialogProps {
   open: boolean;
@@ -69,26 +70,20 @@ export function ConfirmDialog({
   }, [open, busy, onCancel]);
 
   return (
-    <dialog
-      ref={dialogRef}
-      aria-labelledby={titleId}
-      className="mw-modal"
-    >
+    <dialog ref={dialogRef} aria-labelledby={titleId} className="mw-modal">
       <div className="p-6">
         <div className="flex items-start justify-between gap-4">
-          <div className="flex items-start gap-3">
+          <div className="flex items-start gap-4 min-w-0">
             {tone === "warning" && (
-              <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-amber-500/15 text-amber-400 border border-amber-500/30">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#F59E0B]/30 bg-[#F59E0B]/12 text-[#F59E0B]">
                 <AlertTriangle className="h-5 w-5" aria-hidden="true" />
               </div>
             )}
-            <div>
-              <h1 id={titleId} className="text-lg font-semibold text-slate-50">
+            <div className="min-w-0">
+              <h1 id={titleId} className="mw-type-card-title">
                 {title}
               </h1>
-              <p className="mt-1.5 text-sm leading-relaxed text-slate-300">
-                {description}
-              </p>
+              <p className="mw-type-supporting mt-2">{description}</p>
             </div>
           </div>
           <button
@@ -96,7 +91,7 @@ export function ConfirmDialog({
             onClick={onCancel}
             disabled={busy}
             aria-label="Close dialog"
-            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-800 hover:text-slate-100 disabled:opacity-50"
+            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-[var(--mw-text-secondary)] hover:bg-white/[0.06] hover:text-[var(--mw-text)] disabled:opacity-50"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
@@ -104,28 +99,24 @@ export function ConfirmDialog({
 
         {children && <div className="mt-4">{children}</div>}
 
-        <div className="mt-6 flex flex-wrap justify-end gap-3">
-          <button
-            type="button"
+        <div className="mt-6 flex flex-wrap justify-end gap-2">
+          <Button
+            variant="secondary"
+            size="md"
             autoFocus
             disabled={busy}
             onClick={onCancel}
-            className="min-h-11 rounded-lg border border-[var(--mw-border-strong)] bg-slate-900 px-4 py-2 text-sm font-medium text-slate-200 hover:bg-slate-800 disabled:opacity-50"
           >
             {cancelLabel}
-          </button>
-          <button
-            type="button"
+          </Button>
+          <Button
+            variant={tone === "warning" ? "danger" : "primary"}
+            size="md"
             disabled={busy}
             onClick={onConfirm}
-            className={`min-h-11 rounded-lg px-4 py-2 text-sm font-semibold text-white transition-colors disabled:opacity-50 ${
-              tone === "warning"
-                ? "bg-amber-600 hover:bg-amber-500"
-                : "bg-blue-600 hover:bg-blue-500"
-            }`}
           >
-            {busy ? "Processing..." : confirmLabel}
-          </button>
+            {busy ? "Working..." : confirmLabel}
+          </Button>
         </div>
       </div>
     </dialog>

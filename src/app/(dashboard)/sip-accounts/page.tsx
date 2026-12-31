@@ -18,6 +18,12 @@ import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { ProviderNotice } from "@/components/ProviderNotice";
 import { StatusBadge } from "@/components/StatusBadge";
 import { useToast } from "@/components/ToastProvider";
+import { Button } from "@/components/ui/Button";
+import { EmptyState } from "@/components/ui/EmptyState";
+import { GlassCard } from "@/components/ui/GlassCard";
+import { PageHeader } from "@/components/ui/PageHeader";
+import { SkeletonRows } from "@/components/ui/Skeleton";
+import { Toggletip } from "@/components/ui/Toggletip";
 import type {
   AuthorizedCallerIdEntry,
   SafeAccountOverview,
@@ -328,30 +334,38 @@ export default function SipAccountsPage() {
   const chosenPlanObj = plans.find((p) => String(p.id) === selectedPlanId);
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-50 sm:text-3xl">
-            SIP Account Management
-          </h1>
-          <p className="mt-1 text-sm text-slate-300">
-            Owned SpoofWave SIP accounts, connection modes, codecs, and billing plan controls.
-          </p>
-        </div>
-
-        <button
-          type="button"
-          onClick={() => void handleRefresh()}
-          disabled={loading || refreshing}
-          className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-[var(--mw-border-strong)] bg-[var(--mw-surface)] px-4 py-2 text-sm font-medium text-slate-100 hover:bg-slate-800 disabled:opacity-60"
-        >
-          <RefreshCw
-            className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`}
-            aria-hidden="true"
-          />
-          <span>{refreshing ? "Syncing..." : "Refresh Accounts"}</span>
-        </button>
-      </div>
+    <div className="space-y-8 min-w-0">
+      <PageHeader
+        breadcrumbs={[
+          { label: "MyWave", href: "/" },
+          { label: "Voice & Trunks" },
+          { label: "SIP Accounts" },
+        ]}
+        title="SIP Account Management"
+        subtitle="Owned SpoofWave SIP accounts, connection modes, codecs, and billing plan controls."
+        titleBadge={
+          account ? (
+            <StatusBadge
+              variant="info"
+              label={`${account.sipAccounts.length} SIP Account(s)`}
+            />
+          ) : null
+        }
+        actions={
+          <Button
+            variant="secondary"
+            size="md"
+            onClick={() => void handleRefresh()}
+            disabled={loading || refreshing}
+          >
+            <RefreshCw
+              className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`}
+              aria-hidden="true"
+            />
+            <span>{refreshing ? "Syncing..." : "Refresh Accounts"}</span>
+          </Button>
+        }
+      />
 
       <p role="status" className="visually-hidden">
         {loading ? "Loading SIP accounts." : ""}
@@ -367,26 +381,32 @@ export default function SipAccountsPage() {
 
       {/* Account Billing Plan & Security Posture */}
       {account && (
-        <div className="grid gap-4 lg:grid-cols-3">
-          <section className="mw-card lg:col-span-2 rounded-2xl border border-[var(--mw-border)] bg-[var(--mw-surface)] p-5">
-            <div className="flex items-center gap-2 text-sm font-semibold text-slate-100">
-              <SlidersHorizontal className="h-4 w-4 text-sky-400" aria-hidden="true" />
-              <h2>Active Account Billing Plan</h2>
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+          <GlassCard elevation="elevated" padding="default" className="lg:col-span-2">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <SlidersHorizontal className="h-4 w-4 text-[var(--mw-accent-bright)]" aria-hidden="true" />
+                <h2 className="mw-type-card-title">Active Account Billing Plan</h2>
+              </div>
+              <Toggletip
+                label="About billing plan switching"
+                content="Updating your account plan via SpoofWave POST /api/call applies across dynamic and static SIP outbound calls."
+              />
             </div>
-            <p className="mt-1 text-xs text-slate-300">
+            <p className="mw-type-supporting-sm mt-2">
               Switching your main account billing plan applies across SpoofWave outbound routing via{" "}
-              <code className="font-mono text-sky-300">POST /api/call</code> (requires{" "}
+              <code className="font-mono text-[var(--mw-accent-bright)]">POST /api/call</code> (requires{" "}
               <code className="font-mono">call:write</code>).
             </p>
 
-            <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-end">
-              <div className="flex-1">
+            <div className="mt-4 flex flex-col gap-4 sm:flex-row sm:items-end">
+              <div className="flex-1 min-w-0">
                 <label
                   htmlFor={planSelectId}
-                  className="block text-xs font-medium text-slate-300"
+                  className="block text-xs font-medium text-[var(--mw-text-secondary)]"
                 >
                   Select Billing Plan (Current:{" "}
-                  <span className="font-semibold text-sky-300">
+                  <span className="font-semibold text-[var(--mw-accent-bright)]">
                     {account.planName ?? `Plan #${account.planId ?? "—"}`}
                   </span>
                   )
@@ -396,7 +416,7 @@ export default function SipAccountsPage() {
                   value={selectedPlanId}
                   onChange={(e) => setSelectedPlanId(e.target.value)}
                   disabled={plans.length === 0}
-                  className="mw-select mt-1.5 w-full"
+                  className="mw-select mt-2 w-full"
                 >
                   {plans.length === 0 ? (
                     <option value={String(account.planId ?? "")}>
@@ -411,44 +431,44 @@ export default function SipAccountsPage() {
                   )}
                 </select>
               </div>
-              <button
-                type="button"
+              <Button
+                variant="primary"
+                size="lg"
                 onClick={() => setConfirmPlanOpen(true)}
                 disabled={
                   !selectedPlanId ||
                   selectedPlanId === String(account.planId) ||
                   plans.length === 0
                 }
-                className="min-h-12 rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-blue-500 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 Switch Plan
-              </button>
+              </Button>
             </div>
-          </section>
+          </GlassCard>
 
-          <section className="mw-card rounded-2xl border border-[var(--mw-border)] bg-[var(--mw-surface)] p-5">
-            <div className="flex items-center gap-2 text-sm font-semibold text-slate-100">
-              <Lock className="h-4 w-4 text-emerald-400" aria-hidden="true" />
-              <h2>Credential Protection</h2>
+          <GlassCard elevation="elevated" padding="default">
+            <div className="flex items-center gap-2">
+              <Lock className="h-4 w-4 text-[#22C55E]" aria-hidden="true" />
+              <h2 className="mw-type-card-title">Credential Protection</h2>
             </div>
-            <p className="mt-2 text-xs leading-relaxed text-slate-300">
+            <p className="mw-type-supporting-sm mt-2">
               SIP secrets returned by SpoofWave for dynamic trunks are stripped on the
               server and never sent in SIP Account API responses or stored in browser
               storage.
             </p>
-            <p className="mt-3 text-xs font-mono text-slate-400">
+            <p className="mt-4 text-xs font-mono text-[var(--mw-text-secondary)] tabular-nums">
               Balance: ${account.balance} USD
             </p>
-          </section>
+          </GlassCard>
         </div>
       )}
 
       {/* Search & Accounts Table */}
-      <section className="mw-card rounded-2xl border border-[var(--mw-border)] bg-[var(--mw-surface)] p-5 space-y-4">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <GlassCard elevation="elevated" padding="default" className="space-y-4">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-2">
-            <Server className="h-5 w-5 text-sky-400" aria-hidden="true" />
-            <h2 id={tableCaptionId} className="text-base font-semibold text-slate-100">
+            <Server className="h-5 w-5 text-[var(--mw-accent-bright)]" aria-hidden="true" />
+            <h2 id={tableCaptionId} className="mw-type-card-title">
               Provisioned SIP Accounts ({filteredAndSorted.length})
             </h2>
           </div>
@@ -459,7 +479,7 @@ export default function SipAccountsPage() {
             </label>
             <div className="relative">
               <Search
-                className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
+                className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--mw-text-muted)]"
                 aria-hidden="true"
               />
               <input
@@ -475,21 +495,27 @@ export default function SipAccountsPage() {
         </div>
 
         {loading ? (
-          <div aria-busy="true" aria-hidden="true" className="mw-skeleton space-y-3 py-4">
-            {Array.from({ length: 3 }).map((_, idx) => (
-              <div key={idx} className="mw-skeleton-bar h-12 w-full" />
-            ))}
-          </div>
+          <SkeletonRows rows={3} />
         ) : !account ? (
-          <p className="py-8 text-center text-sm text-slate-300">
-            No SIP account data available. Check your SpoofWave API configuration.
-          </p>
+          <EmptyState
+            icon={Server}
+            title="No SIP account data available"
+            description="Check your SpoofWave API key and server configuration to load provisioned trunks."
+          />
         ) : filteredAndSorted.length === 0 ? (
-          <p className="py-8 text-center text-sm text-slate-300">
-            {account.sipAccounts.length === 0
-              ? "Your SpoofWave account has 0 SIP accounts."
-              : "No SIP accounts match your current search."}
-          </p>
+          <EmptyState
+            icon={Server}
+            title={
+              account.sipAccounts.length === 0
+                ? "No SIP accounts provisioned"
+                : "No matching SIP accounts"
+            }
+            description={
+              account.sipAccounts.length === 0
+                ? "Your SpoofWave account has 0 SIP accounts."
+                : "No SIP accounts match your current search filter."
+            }
+          />
         ) : (
           <div
             tabIndex={0}
@@ -515,7 +541,6 @@ export default function SipAccountsPage() {
                   >
                     <button
                       type="button"
-                      aria-description="Sortable"
                       onClick={() => toggleSort("id")}
                     >
                       <span>ID</span>
@@ -534,7 +559,6 @@ export default function SipAccountsPage() {
                   >
                     <button
                       type="button"
-                      aria-description="Sortable"
                       onClick={() => toggleSort("username")}
                     >
                       <span>Username / Name</span>
@@ -553,7 +577,6 @@ export default function SipAccountsPage() {
                   >
                     <button
                       type="button"
-                      aria-description="Sortable"
                       onClick={() => toggleSort("mode")}
                     >
                       <span>Mode & Host</span>
@@ -575,7 +598,6 @@ export default function SipAccountsPage() {
                   >
                     <button
                       type="button"
-                      aria-description="Sortable"
                       onClick={() => toggleSort("status")}
                     >
                       <span>Status</span>
@@ -629,6 +651,7 @@ export default function SipAccountsPage() {
                     <td data-label="Status">
                       <StatusBadge
                         variant={acc.status === 1 ? "success" : "neutral"}
+                        pulse={acc.status === 1}
                         label={acc.statusLabel}
                       />
                     </td>
@@ -648,7 +671,7 @@ export default function SipAccountsPage() {
             </table>
           </div>
         )}
-      </section>
+      </GlassCard>
 
       <ConfirmDialog
         open={confirmPlanOpen}
