@@ -25,27 +25,27 @@ const VARIANT_STYLES: Record<
   }
 > = {
   success: {
-    bg: "bg-[#22C55E]/12 text-[#86EFAC] border-[#22C55E]/30",
-    dot: "bg-[#22C55E]",
+    bg: "bg-[var(--mw-badge-success-bg)] text-[var(--mw-success-ink)] border-[var(--mw-badge-success-border)]",
+    dot: "bg-[var(--mw-success-ink)]",
     Icon: CheckCircle2,
   },
   warning: {
-    bg: "bg-[#F59E0B]/12 text-[#FCD34D] border-[#F59E0B]/30",
-    dot: "bg-[#F59E0B]",
+    bg: "bg-[var(--mw-badge-warning-bg)] text-[var(--mw-warning-ink)] border-[var(--mw-badge-warning-border)]",
+    dot: "bg-[var(--mw-warning-icon)]",
     Icon: Clock,
   },
   danger: {
-    bg: "bg-[#F43F5E]/12 text-[#FDA4AF] border-[#F43F5E]/30",
-    dot: "bg-[#F43F5E]",
+    bg: "bg-[var(--mw-badge-danger-bg)] text-[var(--mw-danger-ink)] border-[var(--mw-badge-danger-border)]",
+    dot: "bg-[var(--mw-danger-icon)]",
     Icon: ShieldAlert,
   },
   info: {
-    bg: "bg-[#22D3EE]/12 text-[#A5F3FC] border-[#22D3EE]/30",
-    dot: "bg-[#22D3EE]",
+    bg: "bg-[var(--mw-badge-info-bg)] text-[var(--mw-brand-ink)] border-[var(--mw-badge-info-border)]",
+    dot: "bg-[var(--mw-accent)]",
     Icon: Info,
   },
   neutral: {
-    bg: "bg-white/[0.045] text-[var(--mw-text-secondary)] border-[var(--mw-border)]",
+    bg: "bg-[var(--mw-control-bg)] text-[var(--mw-text-secondary)] border-[var(--mw-border)]",
     dot: "bg-[var(--mw-text-muted)]",
     Icon: CircleSlash,
   },

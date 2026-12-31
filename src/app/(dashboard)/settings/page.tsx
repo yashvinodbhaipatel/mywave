@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useId, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   BadgeCheck,
@@ -16,6 +17,7 @@ import {
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { ProviderNotice } from "@/components/ProviderNotice";
 import { StatusBadge } from "@/components/StatusBadge";
+import { ThemeSelector } from "@/components/ThemeToggle";
 import { useToast } from "@/components/ToastProvider";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { GlassCard } from "@/components/ui/GlassCard";
@@ -386,7 +388,7 @@ export default function SettingsPage() {
           <GlassCard elevation="elevated" padding="default" className="space-y-6">
             <div className="flex items-start justify-between gap-2">
               <div className="flex items-start gap-4">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#3B82F6]/30 bg-[#3B82F6]/12 text-[var(--mw-accent-bright)]">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#A78BFA]/30 bg-[#8B5CF6]/14 text-[var(--mw-accent-bright)]">
                   <SlidersHorizontal className="h-5 w-5" aria-hidden="true" />
                 </div>
                 <div>
@@ -435,9 +437,15 @@ export default function SettingsPage() {
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--mw-border)] pt-4">
-              <span className="mw-type-supporting-sm font-mono tabular-nums">
-                Balance: {account ? `$${account.balance} USD` : "—"}
-              </span>
+              <div className="flex flex-wrap items-center gap-3 mw-type-supporting-sm font-mono tabular-nums">
+                <span>Balance: {account ? `$${account.balance} USD` : "—"}</span>
+                <Link
+                  href="/rates#topup-modal"
+                  className="font-sans text-xs font-semibold text-[var(--mw-brand-ink)] underline underline-offset-2 hover:text-[var(--mw-text)]"
+                >
+                  Top up wallet
+                </Link>
+              </div>
               <div className="flex items-center gap-2">
                 <Button
                   variant="ghost"
@@ -465,7 +473,7 @@ export default function SettingsPage() {
           <GlassCard elevation="elevated" padding="default" className="space-y-6">
             <div className="flex items-start justify-between gap-2">
               <div className="flex items-start gap-4">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#22C55E]/30 bg-[#22C55E]/12 text-[#86EFAC]">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[var(--mw-badge-success-border)] bg-[var(--mw-badge-success-bg)] text-[var(--mw-success-ink)]">
                   <BadgeCheck className="h-5 w-5" aria-hidden="true" />
                 </div>
                 <div>
@@ -519,7 +527,7 @@ export default function SettingsPage() {
                     <p
                       id={labelErrorId}
                       role="alert"
-                      className="mt-2 text-xs text-rose-300"
+                      className="mt-2 text-xs text-[var(--mw-danger-ink)]"
                     >
                       {callerLabelError}
                     </p>
@@ -563,7 +571,7 @@ export default function SettingsPage() {
           {/* Group 3: Security & Environment Posture */}
           <GlassCard elevation="elevated" padding="default" className="space-y-4">
             <div className="flex items-start gap-4">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[var(--mw-border)] bg-white/[0.045] text-[var(--mw-accent-bright)]">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[var(--mw-border)] bg-[var(--mw-control-bg)] text-[var(--mw-brand-ink)]">
                 <Lock className="h-5 w-5" aria-hidden="true" />
               </div>
               <div>
@@ -608,13 +616,17 @@ export default function SettingsPage() {
                     "MyWave runs without a database in V1. Custom Caller ID labels and signed sessions live inside HMAC-SHA256 HTTP-only cookies."}
                 </p>
               </div>
+
+              <div className="mw-glass-well rounded-xl border p-4">
+                <ThemeSelector />
+              </div>
             </div>
           </GlassCard>
 
           {/* Group 4: Audio Hardware & Workspace Session */}
           <GlassCard elevation="elevated" padding="default" className="space-y-6">
             <div className="flex items-start gap-4">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-cyan-400/30 bg-cyan-500/12 text-[var(--mw-accent-bright)]">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#A78BFA]/30 bg-[#8B5CF6]/14 text-[var(--mw-accent-bright)]">
                 <Server className="h-5 w-5" aria-hidden="true" />
               </div>
               <div>
@@ -664,7 +676,7 @@ export default function SettingsPage() {
 
             <div className="flex flex-wrap items-center justify-between gap-4 border-t border-[var(--mw-border)] pt-4">
               <div className="flex items-center gap-2 text-xs text-[var(--mw-text-secondary)]">
-                <ShieldCheck className="h-4 w-4 text-[#22C55E] shrink-0" aria-hidden="true" />
+                <ShieldCheck className="h-4 w-4 text-[var(--mw-success-ink)] shrink-0" aria-hidden="true" />
                 <span>Signed HTTP-Only owner session</span>
               </div>
               <Button

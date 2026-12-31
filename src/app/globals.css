@@ -1,34 +1,115 @@
 @import "tailwindcss";
 
 :root {
-  color-scheme: dark;
+  /* Dual-theme system preference default + meta[name="color-scheme"] override support */
+  color-scheme: light dark;
 
-  /* 1. Core SaaS Palette (Design Spec Section 5) */
-  --mw-bg: #080d18;
-  --mw-surface-secondary: #0d1422;
-  --mw-surface: #121d30;
-  --mw-surface-elevated: #16233a;
-  --mw-surface-hover: #1b2a46;
-  --mw-glass-surface: rgba(255, 255, 255, 0.045);
+  /* 1. Modern Eclipse Dark & Light Color Foundations */
+  --mw-bg-light: #f6f5fc;
+  --mw-bg-dark: #090a12;
+  --mw-surface-secondary-light: #eceaf8;
+  --mw-surface-secondary-dark: #121321;
+  --mw-surface-light: #ffffff;
+  --mw-surface-dark: #1b1b2d;
+  --mw-surface-elevated-light: #ffffff;
+  --mw-surface-elevated-dark: #222238;
+  --mw-surface-hover-light: #f1effb;
+  --mw-surface-hover-dark: #292942;
 
-  --mw-accent: #3b82f6;
-  --mw-accent-bright: #22d3ee;
-  --mw-accent-soft: rgba(59, 130, 246, 0.14);
+  --mw-text-light: #161428;
+  --mw-text-dark: #f5f3ff;
+  --mw-text-secondary-light: #4f4b6e;
+  --mw-text-secondary-dark: #a5a3b8;
+  --mw-text-muted-light: #635f80;
+  --mw-text-muted-dark: #8c89a6;
 
-  --mw-text: #f1f5f9;
-  --mw-text-secondary: #94a3b8;
-  --mw-text-muted: #64748b;
+  --mw-accent-light: #6d4aff;
+  --mw-accent-dark: #8b5cf6;
+  --mw-accent-secondary-light: #7b52f6;
+  --mw-accent-secondary-dark: #a78bfa;
+  --mw-accent-bright-light: #5b35e5;
+  --mw-accent-bright-dark: #c4b5fd;
+  --mw-accent-deep: #6d4aff;
 
-  --mw-success: #22c55e;
-  --mw-warning: #f59e0b;
-  --mw-danger: #f43f5e;
+  /* Adaptive semantic ink tokens (>= 4.5:1 contrast in both Light and Dark) */
+  --mw-brand-ink-light: #5b35e5;
+  --mw-brand-ink-dark: #c4b5fd;
+  --mw-success-ink-light: #0a7c5d;
+  --mw-success-ink-dark: #5ce1b9;
+  --mw-warning-ink-light: #925400;
+  --mw-warning-ink-dark: #fde68a;
+  --mw-warning-icon-light: #b45309;
+  --mw-warning-icon-dark: #fbbf24;
+  --mw-danger-ink-light: #be123c;
+  --mw-danger-ink-dark: #fda4af;
+  --mw-danger-icon-light: #e11d48;
+  --mw-danger-icon-dark: #fb7185;
 
-  --mw-border: rgba(148, 163, 184, 0.14);
-  --mw-border-strong: rgba(148, 163, 184, 0.24);
-  --mw-scrollbar-track: #080d18;
-  --mw-scrollbar-thumb: #2b3c5e;
+  --mw-bg: var(--mw-bg-light);
+  --mw-surface-secondary: var(--mw-surface-secondary-light);
+  --mw-surface: var(--mw-surface-light);
+  --mw-surface-elevated: var(--mw-surface-elevated-light);
+  --mw-surface-hover: var(--mw-surface-hover-light);
+  --mw-glass-surface: rgba(109, 74, 255, 0.05);
 
-  /* 2. Strict 8-Point Spatial System (Section 3) */
+  --mw-accent: var(--mw-accent-light);
+  --mw-accent-secondary: var(--mw-accent-secondary-light);
+  --mw-accent-bright: var(--mw-accent-bright-light);
+  --mw-accent-soft: rgba(109, 74, 255, 0.12);
+
+  --mw-text: var(--mw-text-light);
+  --mw-text-secondary: var(--mw-text-secondary-light);
+  --mw-text-muted: var(--mw-text-muted-light);
+  --mw-brand-ink: var(--mw-brand-ink-light);
+  --mw-success-ink: var(--mw-success-ink-light);
+  --mw-warning-ink: var(--mw-warning-ink-light);
+  --mw-warning-icon: var(--mw-warning-icon-light);
+  --mw-danger-ink: var(--mw-danger-ink-light);
+  --mw-danger-icon: var(--mw-danger-icon-light);
+
+  --mw-success: #5ce1b9;
+  --mw-teal: #2dd4bf;
+  --mw-warning: #fbbf24;
+  --mw-danger: #fb7185;
+
+  --mw-border: rgba(109, 74, 255, 0.16);
+  --mw-border-strong: rgba(109, 74, 255, 0.28);
+  --mw-scrollbar-track: #f6f5fc;
+  --mw-scrollbar-thumb: #6b6691;
+
+  --mw-glass-bg: linear-gradient(165deg, rgba(255, 255, 255, 0.88) 0%, rgba(244, 242, 252, 0.92) 100%);
+  --mw-glass-floating-bg: rgba(255, 255, 255, 0.96);
+  --mw-glass-well-bg: rgba(238, 236, 248, 0.84);
+  --mw-glass-chrome-bg: rgba(252, 251, 255, 0.9);
+  --mw-glass-hero-bg: radial-gradient(110% 80% at 96% 0%, rgba(109, 74, 255, 0.1), transparent 56%), radial-gradient(90% 70% at 2% 100%, rgba(10, 124, 93, 0.06), transparent 55%), linear-gradient(165deg, rgba(255, 255, 255, 0.94) 0%, rgba(243, 241, 252, 0.96) 100%);
+  --mw-glass-highlight: rgba(255, 255, 255, 0.72);
+  --mw-glass-hero-border: rgba(109, 74, 255, 0.3);
+  --mw-glass-hero-highlight: rgba(255, 255, 255, 0.85);
+  --mw-ambient-violet: rgba(109, 74, 255, 0.1);
+  --mw-ambient-mint: rgba(16, 185, 129, 0.07);
+  --mw-grid-line: rgba(109, 74, 255, 0.045);
+  --mw-input-bg: #ffffff;
+  --mw-control-bg: rgba(109, 74, 255, 0.06);
+  --mw-control-hover: rgba(109, 74, 255, 0.12);
+  --mw-touch-key-bg: rgba(255, 255, 255, 0.92);
+  --mw-touch-key-hover: rgba(238, 236, 251, 0.98);
+  --mw-table-head-bg: rgba(238, 236, 248, 0.96);
+  --mw-table-caption-bg: rgba(243, 241, 252, 0.92);
+  --mw-table-row-hover: rgba(109, 74, 255, 0.05);
+  --mw-modal-bg: linear-gradient(170deg, rgba(255, 255, 255, 0.97) 0%, rgba(244, 242, 252, 0.99) 100%);
+  --mw-backdrop-bg: rgba(15, 14, 30, 0.42);
+  --mw-shadow-card: 0 12px 32px rgba(24, 20, 56, 0.08);
+  --mw-shadow-floating: 0 20px 48px rgba(24, 20, 56, 0.16);
+  --mw-badge-success-bg: rgba(10, 124, 93, 0.1);
+  --mw-badge-success-border: rgba(10, 124, 93, 0.28);
+  --mw-badge-info-bg: rgba(109, 74, 255, 0.1);
+  --mw-badge-info-border: rgba(109, 74, 255, 0.28);
+  --mw-badge-warning-bg: rgba(180, 83, 9, 0.1);
+  --mw-badge-warning-border: rgba(180, 83, 9, 0.28);
+  --mw-badge-danger-bg: rgba(225, 29, 72, 0.1);
+  --mw-badge-danger-border: rgba(225, 29, 72, 0.28);
+
+  /* 2. Strict 8-Point Spatial System */
   --mw-space-05: 0.25rem;  /* 4px */
   --mw-space-1: 0.5rem;    /* 8px */
   --mw-space-2: 1rem;      /* 16px */
@@ -38,7 +119,7 @@
   --mw-space-6: 3rem;      /* 48px */
   --mw-space-8: 4rem;      /* 64px */
 
-  /* 3. Type Scale Tokens (Section 4) */
+  /* 3. Type Scale Tokens */
   --mw-type-hero: clamp(1.875rem, 1.5rem + 1.1vw, 2.25rem);   /* 36px max */
   --mw-type-page: clamp(1.5rem, 1.35rem + 0.55vw, 1.75rem);   /* 28px max */
   --mw-type-section: 1.25rem;    /* 20px */
@@ -46,22 +127,143 @@
   --mw-type-body: 0.875rem;      /* 14px */
   --mw-type-supporting: 0.75rem; /* 12px */
   --mw-type-label: 0.6875rem;    /* 11px */
-
-  /* 4. Layered Glass & Ambient Lighting Tokens (Sections 6 & 7) */
-  --mw-glass-bg: rgba(18, 29, 48, 0.72);
-  --mw-glass-floating-bg: rgba(18, 29, 48, 0.88);
-  --mw-glass-well-bg: rgba(10, 17, 30, 0.74);
-  --mw-glass-highlight: rgba(255, 255, 255, 0.055);
-  --mw-glass-hero-border: rgba(34, 211, 238, 0.28);
-  --mw-glass-hero-highlight: rgba(34, 211, 238, 0.14);
-  --mw-ambient-blue: rgba(37, 99, 235, 0.13);
-  --mw-ambient-cyan: rgba(6, 182, 212, 0.08);
   --mw-radius-control: 0.75rem;
   --mw-radius-card: 1rem;
   --in-oklab: ;
 
   scrollbar-color: var(--mw-scrollbar-thumb) var(--mw-scrollbar-track);
   accent-color: var(--mw-accent);
+}
+
+/* Dark tokens applied when system prefers dark OR user explicitly pins dark */
+@media (prefers-color-scheme: dark) {
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) {
+    --mw-bg: var(--mw-bg-dark);
+    --mw-surface-secondary: var(--mw-surface-secondary-dark);
+    --mw-surface: var(--mw-surface-dark);
+    --mw-surface-elevated: var(--mw-surface-elevated-dark);
+    --mw-surface-hover: var(--mw-surface-hover-dark);
+    --mw-glass-surface: rgba(167, 139, 250, 0.045);
+
+    --mw-accent: var(--mw-accent-dark);
+    --mw-accent-secondary: var(--mw-accent-secondary-dark);
+    --mw-accent-bright: var(--mw-accent-bright-dark);
+    --mw-accent-soft: rgba(139, 92, 246, 0.15);
+
+    --mw-text: var(--mw-text-dark);
+    --mw-text-secondary: var(--mw-text-secondary-dark);
+    --mw-text-muted: var(--mw-text-muted-dark);
+    --mw-brand-ink: var(--mw-brand-ink-dark);
+    --mw-success-ink: var(--mw-success-ink-dark);
+    --mw-warning-ink: var(--mw-warning-ink-dark);
+    --mw-warning-icon: var(--mw-warning-icon-dark);
+    --mw-danger-ink: var(--mw-danger-ink-dark);
+    --mw-danger-icon: var(--mw-danger-icon-dark);
+
+    --mw-border: rgba(167, 139, 250, 0.16);
+    --mw-border-strong: rgba(167, 139, 250, 0.28);
+    --mw-scrollbar-track: #090a12;
+    --mw-scrollbar-thumb: #64608f;
+
+    --mw-glass-bg: linear-gradient(165deg, rgba(27, 27, 45, 0.8) 0%, rgba(18, 19, 33, 0.9) 100%);
+    --mw-glass-floating-bg: rgba(27, 27, 45, 0.9);
+    --mw-glass-well-bg: rgba(12, 13, 24, 0.78);
+    --mw-glass-chrome-bg: rgba(14, 15, 28, 0.88);
+    --mw-glass-hero-bg: radial-gradient(110% 80% at 96% 0%, rgba(139, 92, 246, 0.14), transparent 56%), radial-gradient(90% 70% at 2% 100%, rgba(92, 225, 185, 0.065), transparent 55%), linear-gradient(165deg, rgba(34, 34, 56, 0.84) 0%, rgba(18, 19, 33, 0.92) 100%);
+    --mw-glass-highlight: rgba(196, 181, 253, 0.08);
+    --mw-glass-hero-border: rgba(167, 139, 250, 0.34);
+    --mw-glass-hero-highlight: rgba(196, 181, 253, 0.14);
+    --mw-ambient-violet: rgba(139, 92, 246, 0.13);
+    --mw-ambient-mint: rgba(92, 225, 185, 0.06);
+    --mw-grid-line: rgba(167, 139, 250, 0.032);
+    --mw-input-bg: #0e0f1c;
+    --mw-control-bg: rgba(255, 255, 255, 0.045);
+    --mw-control-hover: rgba(139, 92, 246, 0.14);
+    --mw-touch-key-bg: rgba(27, 27, 45, 0.78);
+    --mw-touch-key-hover: rgba(38, 36, 64, 0.92);
+    --mw-table-head-bg: rgba(27, 27, 45, 0.95);
+    --mw-table-caption-bg: rgba(18, 19, 33, 0.88);
+    --mw-table-row-hover: rgba(167, 139, 250, 0.045);
+    --mw-modal-bg: linear-gradient(170deg, rgba(34, 34, 56, 0.95) 0%, rgba(18, 19, 33, 0.98) 100%);
+    --mw-backdrop-bg: rgba(5, 6, 12, 0.8);
+    --mw-shadow-card: 0 12px 32px rgba(4, 4, 10, 0.34);
+    --mw-shadow-floating: 0 20px 48px rgba(4, 4, 10, 0.56);
+    --mw-badge-success-bg: rgba(92, 225, 185, 0.12);
+    --mw-badge-success-border: rgba(92, 225, 185, 0.35);
+    --mw-badge-info-bg: rgba(139, 92, 246, 0.14);
+    --mw-badge-info-border: rgba(167, 139, 250, 0.35);
+    --mw-badge-warning-bg: rgba(251, 191, 36, 0.12);
+    --mw-badge-warning-border: rgba(251, 191, 36, 0.35);
+    --mw-badge-danger-bg: rgba(251, 113, 133, 0.14);
+    --mw-badge-danger-border: rgba(251, 113, 133, 0.35);
+  }
+}
+
+/* Reflect meta[name="color-scheme"] override in CSS (Modern Web Guidance) */
+:root:has(> head > meta[name="color-scheme"][content="dark"]) {
+  color-scheme: dark;
+  --mw-bg: var(--mw-bg-dark);
+  --mw-surface-secondary: var(--mw-surface-secondary-dark);
+  --mw-surface: var(--mw-surface-dark);
+  --mw-surface-elevated: var(--mw-surface-elevated-dark);
+  --mw-surface-hover: var(--mw-surface-hover-dark);
+  --mw-glass-surface: rgba(167, 139, 250, 0.045);
+
+  --mw-accent: var(--mw-accent-dark);
+  --mw-accent-secondary: var(--mw-accent-secondary-dark);
+  --mw-accent-bright: var(--mw-accent-bright-dark);
+  --mw-accent-soft: rgba(139, 92, 246, 0.15);
+
+  --mw-text: var(--mw-text-dark);
+  --mw-text-secondary: var(--mw-text-secondary-dark);
+  --mw-text-muted: var(--mw-text-muted-dark);
+  --mw-brand-ink: var(--mw-brand-ink-dark);
+  --mw-success-ink: var(--mw-success-ink-dark);
+  --mw-warning-ink: var(--mw-warning-ink-dark);
+  --mw-warning-icon: var(--mw-warning-icon-dark);
+  --mw-danger-ink: var(--mw-danger-ink-dark);
+  --mw-danger-icon: var(--mw-danger-icon-dark);
+
+  --mw-border: rgba(167, 139, 250, 0.16);
+  --mw-border-strong: rgba(167, 139, 250, 0.28);
+  --mw-scrollbar-track: #090a12;
+  --mw-scrollbar-thumb: #64608f;
+
+  --mw-glass-bg: linear-gradient(165deg, rgba(27, 27, 45, 0.8) 0%, rgba(18, 19, 33, 0.9) 100%);
+  --mw-glass-floating-bg: rgba(27, 27, 45, 0.9);
+  --mw-glass-well-bg: rgba(12, 13, 24, 0.78);
+  --mw-glass-chrome-bg: rgba(14, 15, 28, 0.88);
+  --mw-glass-hero-bg: radial-gradient(110% 80% at 96% 0%, rgba(139, 92, 246, 0.14), transparent 56%), radial-gradient(90% 70% at 2% 100%, rgba(92, 225, 185, 0.065), transparent 55%), linear-gradient(165deg, rgba(34, 34, 56, 0.84) 0%, rgba(18, 19, 33, 0.92) 100%);
+  --mw-glass-highlight: rgba(196, 181, 253, 0.08);
+  --mw-glass-hero-border: rgba(167, 139, 250, 0.34);
+  --mw-glass-hero-highlight: rgba(196, 181, 253, 0.14);
+  --mw-ambient-violet: rgba(139, 92, 246, 0.13);
+  --mw-ambient-mint: rgba(92, 225, 185, 0.06);
+  --mw-grid-line: rgba(167, 139, 250, 0.032);
+  --mw-input-bg: #0e0f1c;
+  --mw-control-bg: rgba(255, 255, 255, 0.045);
+  --mw-control-hover: rgba(139, 92, 246, 0.14);
+  --mw-touch-key-bg: rgba(27, 27, 45, 0.78);
+  --mw-touch-key-hover: rgba(38, 36, 64, 0.92);
+  --mw-table-head-bg: rgba(27, 27, 45, 0.95);
+  --mw-table-caption-bg: rgba(18, 19, 33, 0.88);
+  --mw-table-row-hover: rgba(167, 139, 250, 0.045);
+  --mw-modal-bg: linear-gradient(170deg, rgba(34, 34, 56, 0.95) 0%, rgba(18, 19, 33, 0.98) 100%);
+  --mw-backdrop-bg: rgba(5, 6, 12, 0.8);
+  --mw-shadow-card: 0 12px 32px rgba(4, 4, 10, 0.34);
+  --mw-shadow-floating: 0 20px 48px rgba(4, 4, 10, 0.56);
+  --mw-badge-success-bg: rgba(92, 225, 185, 0.12);
+  --mw-badge-success-border: rgba(92, 225, 185, 0.35);
+  --mw-badge-info-bg: rgba(139, 92, 246, 0.14);
+  --mw-badge-info-border: rgba(167, 139, 250, 0.35);
+  --mw-badge-warning-bg: rgba(251, 191, 36, 0.12);
+  --mw-badge-warning-border: rgba(251, 191, 36, 0.35);
+  --mw-badge-danger-bg: rgba(251, 113, 133, 0.14);
+  --mw-badge-danger-border: rgba(251, 113, 133, 0.35);
+}
+
+:root:has(> head > meta[name="color-scheme"][content="light"]) {
+  color-scheme: light;
 }
 
 @supports (background: linear-gradient(in oklab, white, black)) {
@@ -105,8 +307,8 @@ body {
 }
 
 ::selection {
-  background-color: rgba(34, 211, 238, 0.24);
-  color: #f1f5f9;
+  background-color: rgba(139, 92, 246, 0.28);
+  color: var(--mw-text);
 }
 
 .tabular-nums {
@@ -133,14 +335,14 @@ body {
   border-radius: var(--mw-radius-control);
   background: var(--mw-surface);
   color: var(--mw-text);
-  border: 1px solid var(--mw-accent-bright);
+  border: 1px solid var(--mw-accent-secondary);
   padding: var(--mw-space-1) var(--mw-space-2);
   font-size: var(--mw-type-body);
   font-weight: 600;
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+  box-shadow: var(--mw-shadow-floating);
 }
 
-/* Section 7: Subtle Ambient Lighting Canvas */
+/* Subtle Violet & Arctic Mint Ambient Lighting Stage */
 .mw-ambient-stage {
   position: fixed;
   inset: 0;
@@ -150,14 +352,14 @@ body {
   isolation: isolate;
   background:
     radial-gradient(
-      ellipse at 15% 10%,
-      var(--mw-ambient-blue),
-      transparent 38%
+      ellipse at 14% 10%,
+      var(--mw-ambient-violet),
+      transparent 40%
     ),
     radial-gradient(
-      ellipse at 85% 20%,
-      var(--mw-ambient-cyan),
-      transparent 35%
+      ellipse at 86% 18%,
+      var(--mw-ambient-mint),
+      transparent 36%
     ),
     var(--mw-bg);
 }
@@ -165,7 +367,7 @@ body {
 .mw-ambient-orb {
   position: absolute;
   border-radius: 9999px;
-  filter: blur(28px);
+  filter: blur(32px);
 }
 
 .mw-ambient-orb-primary {
@@ -175,8 +377,8 @@ body {
   height: min(30rem, 64vw);
   background: radial-gradient(
     closest-side var(--in-oklab),
-    rgba(59, 130, 246, 0.14),
-    rgba(37, 99, 235, 0.04) 55%,
+    rgba(139, 92, 246, 0.16),
+    rgba(109, 74, 255, 0.05) 55%,
     transparent 100%
   );
 }
@@ -188,8 +390,8 @@ body {
   height: min(30rem, 62vw);
   background: radial-gradient(
     closest-side var(--in-oklab),
-    rgba(34, 211, 238, 0.085),
-    rgba(59, 130, 246, 0.035) 56%,
+    rgba(92, 225, 185, 0.075),
+    rgba(139, 92, 246, 0.04) 56%,
     transparent 100%
   );
 }
@@ -198,13 +400,13 @@ body {
   position: absolute;
   inset: 0;
   background-image:
-    linear-gradient(to right, rgba(148, 163, 184, 0.025) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(148, 163, 184, 0.025) 1px, transparent 1px);
+    linear-gradient(to right, var(--mw-grid-line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--mw-grid-line) 1px, transparent 1px);
   background-size: var(--mw-space-4) var(--mw-space-4);
   mask-image: radial-gradient(ellipse 80% 58% at 50% 15%, #000 12%, transparent 78%);
 }
 
-/* Section 4 & 6: Typography Scale & 3-Layer Glass Elevation System */
+/* Typography Scale & 3-Layer Glass Elevation System */
 @layer components {
   .mw-type-hero {
     font-size: var(--mw-type-hero);
@@ -272,16 +474,30 @@ body {
     line-height: 1.3;
     letter-spacing: 0.04em;
     font-weight: 500;
-    color: var(--mw-accent-bright);
+    color: var(--mw-brand-ink);
   }
 
-  /* Elevation 1: Solid dark base surface */
+  /* Adaptive semantic ink utilities */
+  .mw-text-brand {
+    color: var(--mw-brand-ink);
+  }
+  .mw-text-success {
+    color: var(--mw-success-ink);
+  }
+  .mw-text-warning {
+    color: var(--mw-warning-ink);
+  }
+  .mw-text-danger {
+    color: var(--mw-danger-ink);
+  }
+
+  /* Elevation 1: Solid secondary surface */
   .glass-base,
   .mw-glass-base {
     min-width: 0;
     background-color: var(--mw-surface-secondary);
     border: 1px solid var(--mw-border);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.03);
+    box-shadow: inset 0 1px 0 var(--mw-glass-highlight);
   }
 
   /* Elevation 2: Elevated translucent glass card */
@@ -290,46 +506,26 @@ body {
   .mw-glass-panel {
     min-width: 0;
     background-color: var(--mw-surface);
-    background-image: linear-gradient(
-      165deg var(--in-oklab),
-      rgba(18, 29, 48, 0.78) 0%,
-      rgba(13, 20, 34, 0.88) 100%
-    );
+    background-image: var(--mw-glass-bg);
     backdrop-filter: blur(18px);
     -webkit-backdrop-filter: blur(18px);
     border: 1px solid var(--mw-border);
     box-shadow:
-      0 12px 32px rgba(0, 0, 0, 0.24),
+      var(--mw-shadow-card),
       inset 0 1px 0 var(--mw-glass-highlight);
     transition: border-color 180ms ease, box-shadow 180ms ease;
   }
 
-  /* Accented hero/focus card with subtle overhead ambient sheen */
+  /* Focused Hero Glass Card */
   .mw-glass-hero {
     min-width: 0;
     background-color: var(--mw-surface-elevated);
-    background-image:
-      radial-gradient(
-        110% 80% at 95% 0%,
-        rgba(34, 211, 238, 0.095),
-        transparent 56%
-      ),
-      radial-gradient(
-        90% 70% at 0% 100%,
-        rgba(59, 130, 246, 0.08),
-        transparent 55%
-      ),
-      linear-gradient(
-        165deg var(--in-oklab),
-        rgba(22, 35, 58, 0.82) 0%,
-        rgba(13, 20, 34, 0.9) 100%
-      );
+    background-image: var(--mw-glass-hero-bg);
     backdrop-filter: blur(20px);
     -webkit-backdrop-filter: blur(20px);
     border: 1px solid var(--mw-glass-hero-border);
     box-shadow:
-      0 20px 48px -12px rgba(0, 0, 0, 0.42),
-      0 0 32px -14px rgba(59, 130, 246, 0.22),
+      var(--mw-shadow-floating),
       inset 0 1px 0 var(--mw-glass-hero-highlight);
   }
 
@@ -337,44 +533,32 @@ body {
   .glass-floating,
   .mw-glass-floating {
     min-width: 0;
-    background-color: rgba(18, 29, 48, 0.88);
-    background-image: linear-gradient(
-      175deg var(--in-oklab),
-      rgba(22, 35, 58, 0.9) 0%,
-      rgba(13, 20, 34, 0.95) 100%
-    );
+    background-color: var(--mw-glass-floating-bg);
     backdrop-filter: blur(22px) saturate(140%);
     -webkit-backdrop-filter: blur(22px) saturate(140%);
     border: 1px solid var(--mw-border-strong);
     box-shadow:
-      0 20px 48px rgba(0, 0, 0, 0.48),
-      inset 0 1px 0 rgba(255, 255, 255, 0.08);
+      var(--mw-shadow-floating),
+      inset 0 1px 0 var(--mw-glass-highlight);
   }
 
-  /* Recessed dark bay inside glass cards */
+  /* Recessed bay inside glass cards */
   .mw-glass-well {
     min-width: 0;
     background-color: var(--mw-glass-well-bg);
     border: 1px solid var(--mw-border);
-    box-shadow:
-      inset 0 1px 2px rgba(0, 0, 0, 0.35),
-      inset 0 -1px 0 rgba(255, 255, 255, 0.03);
+    box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.14);
   }
 
   /* Shell Navigation Glass Chrome */
   .mw-glass-chrome {
-    background-color: rgba(13, 20, 34, 0.86);
-    background-image: linear-gradient(
-      180deg var(--in-oklab),
-      rgba(18, 29, 48, 0.8) 0%,
-      rgba(11, 17, 30, 0.9) 100%
-    );
+    background-color: var(--mw-glass-chrome-bg);
     backdrop-filter: blur(18px);
     -webkit-backdrop-filter: blur(18px);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+    box-shadow: inset 0 1px 0 var(--mw-glass-highlight);
   }
 
-  /* Standardized Form Inputs & Selects (48px target height = 6 × 8pt, >=16px mobile) */
+  /* Standardized Form Inputs & Selects */
   .mw-input,
   .mw-select {
     font: inherit;
@@ -382,12 +566,11 @@ body {
     min-width: 0;
     max-width: 100%;
     min-height: var(--mw-space-6);
-    background-color: #0b111f;
+    background-color: var(--mw-input-bg);
     color: var(--mw-text);
     border: 1px solid var(--mw-border-strong);
     border-radius: var(--mw-radius-control);
     padding: 0.625rem 0.875rem;
-    box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.38);
     transition:
       border-color 160ms ease,
       box-shadow 160ms ease,
@@ -400,46 +583,69 @@ body {
 
   /* Tactile Dialpad Key Surface */
   .mw-touch-key {
-    background-color: rgba(18, 29, 48, 0.72);
-    background-image: linear-gradient(
-      180deg var(--in-oklab),
-      rgba(255, 255, 255, 0.05) 0%,
-      rgba(255, 255, 255, 0.015) 100%
-    );
+    background-color: var(--mw-touch-key-bg);
     box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.07),
-      0 2px 6px rgba(0, 0, 0, 0.28);
+      inset 0 1px 0 var(--mw-glass-highlight),
+      0 2px 6px rgba(0, 0, 0, 0.16);
   }
 
   .mw-touch-key:hover:not(:disabled) {
-    border-color: rgba(34, 211, 238, 0.42);
-    background-color: rgba(24, 38, 62, 0.88);
+    border-color: rgba(167, 139, 250, 0.48);
+    background-color: var(--mw-touch-key-hover);
     box-shadow:
-      inset 0 1px 0 rgba(34, 211, 238, 0.14),
-      0 4px 12px rgba(0, 0, 0, 0.35);
+      inset 0 1px 0 rgba(196, 181, 253, 0.18),
+      0 4px 14px rgba(109, 74, 255, 0.16);
   }
 }
 
-/* Native Modal Dialogs (Elevation 3) */
+/* Native Modal Dialogs (Elevation 3) with Modern Web Guidance top-layer animation */
 dialog.mw-modal {
   margin: auto;
   padding: 0;
-  border: 1px solid rgba(148, 163, 184, 0.24);
+  border: 1px solid var(--mw-border-strong);
   border-radius: var(--mw-radius-card);
   background-color: var(--mw-surface);
-  background-image: linear-gradient(
-    170deg var(--in-oklab),
-    rgba(22, 35, 58, 0.92) 0%,
-    rgba(13, 20, 34, 0.97) 100%
-  );
+  background-image: var(--mw-modal-bg);
   backdrop-filter: blur(24px);
   -webkit-backdrop-filter: blur(24px);
   color: var(--mw-text);
   max-width: min(32rem, calc(100vw - 2rem));
   width: 100%;
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.09),
-    0 24px 64px rgba(0, 0, 0, 0.68);
+    inset 0 1px 0 var(--mw-glass-highlight),
+    var(--mw-shadow-floating);
+  opacity: 0;
+  transition-property: opacity, transform, display, overlay;
+  transition-duration: 0.24s;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  transition-behavior: allow-discrete;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  dialog.mw-modal {
+    transform: translateY(8px) scale(0.97);
+  }
+}
+
+dialog.mw-modal[open] {
+  opacity: 1;
+}
+
+dialog.mw-modal[open] {
+  @starting-style {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  dialog.mw-modal[open] {
+    transform: translateY(0) scale(1);
+  }
+  dialog.mw-modal[open] {
+    @starting-style {
+      transform: translateY(8px) scale(0.97);
+    }
+  }
 }
 
 dialog.mw-modal.mw-modal-wide {
@@ -451,10 +657,33 @@ dialog.mw-modal:modal {
 }
 
 dialog.mw-modal::backdrop {
-  background: rgba(4, 7, 15, 0.78);
-  backdrop-filter: blur(6px);
+  background-color: transparent;
+  backdrop-filter: blur(0px);
   overflow: hidden;
   overscroll-behavior: contain;
+  transition-property: background-color, backdrop-filter, display, overlay;
+  transition-duration: 0.24s;
+  transition-timing-function: ease-out;
+  transition-behavior: allow-discrete;
+}
+
+dialog.mw-modal[open]::backdrop {
+  background-color: var(--mw-backdrop-bg);
+  backdrop-filter: blur(6px);
+}
+
+dialog.mw-modal[open]::backdrop {
+  @starting-style {
+    background-color: transparent;
+    backdrop-filter: blur(0px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  dialog.mw-modal,
+  dialog.mw-modal::backdrop {
+    transition-duration: 0.1s;
+  }
 }
 
 /* Mobile Navigation Drawer using native <dialog> + scroll-snap */
@@ -478,7 +707,7 @@ dialog.mw-drawer:modal {
 }
 
 dialog.mw-drawer::backdrop {
-  background: #04070f;
+  background: #05060c;
   opacity: calc(var(--drawer-backdrop) * 0.78);
   overflow: hidden;
   overscroll-behavior: contain;
@@ -511,11 +740,6 @@ dialog.mw-drawer::backdrop {
   flex-direction: column;
   height: 100svh;
   background-color: var(--mw-surface-secondary);
-  background-image: linear-gradient(
-    180deg var(--in-oklab),
-    rgba(18, 29, 48, 0.94),
-    rgba(8, 13, 24, 0.98)
-  );
   backdrop-filter: blur(22px);
   -webkit-backdrop-filter: blur(22px);
   color: var(--mw-text);
@@ -559,22 +783,22 @@ dialog.mw-drawer::backdrop {
 .mw-select:focus-visible,
 button:focus-visible,
 a:focus-visible {
-  outline: 2px solid var(--mw-accent-bright);
+  outline: 2px solid var(--mw-accent);
   outline-offset: 2px;
 }
 
-:is(.mw-input, .mw-select):is(:user-invalid, .user-invalid-fallback) {
-  border-color: var(--mw-danger);
-  background-color: rgba(244, 63, 94, 0.12);
+:is(.mw-input, .mw-select):not(input[type="range"]):is(:user-invalid, .user-invalid-fallback) {
+  border-color: var(--mw-danger-icon);
+  background-color: rgba(251, 113, 133, 0.12);
 }
 
-:is(.mw-input, .mw-select):is(:user-valid, .user-valid-fallback) {
-  border-color: var(--mw-success);
+:is(.mw-input, .mw-select):not(input[type="range"]):is(:user-valid, .user-valid-fallback) {
+  border-color: var(--mw-success-ink);
 }
 
 .mw-field-error {
   display: none;
-  color: #fda4af;
+  color: var(--mw-danger-ink);
   font-size: var(--mw-type-supporting);
   margin-top: var(--mw-space-1);
 }
@@ -594,7 +818,6 @@ a:focus-visible {
   border-radius: var(--mw-radius-control);
   border: 1px solid var(--mw-border);
   background-color: var(--mw-glass-well-bg);
-  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.38);
 }
 
 .mw-table {
@@ -611,14 +834,14 @@ a:focus-visible {
   color: var(--mw-text);
   padding: var(--mw-space-2);
   border-bottom: 1px solid var(--mw-border);
-  background-color: rgba(13, 20, 34, 0.85);
+  background-color: var(--mw-table-caption-bg);
 }
 
 .mw-table thead th {
   position: sticky;
   inset-block-start: 0;
   z-index: 1;
-  background-color: rgba(18, 29, 48, 0.94);
+  background-color: var(--mw-table-head-bg);
   color: var(--mw-text-secondary);
   font-weight: 500;
   font-size: var(--mw-type-label);
@@ -653,7 +876,7 @@ a:focus-visible {
 
 .mw-table thead th > button:hover {
   color: var(--mw-text);
-  background-color: rgba(59, 130, 246, 0.1);
+  background-color: var(--mw-control-hover);
 }
 
 .mw-table tbody tr {
@@ -661,7 +884,7 @@ a:focus-visible {
 }
 
 .mw-table tbody tr:hover {
-  background-color: rgba(255, 255, 255, 0.035);
+  background-color: var(--mw-table-row-hover);
 }
 
 .mw-table tbody td,
@@ -707,7 +930,7 @@ a:focus-visible {
     column-gap: var(--mw-space-2);
     row-gap: var(--mw-space-05);
     padding: var(--mw-space-1) 0;
-    border-bottom: 1px dashed rgba(148, 163, 184, 0.14);
+    border-bottom: 1px dashed var(--mw-border);
     text-align: right;
     overflow-wrap: anywhere;
   }
@@ -738,11 +961,11 @@ a:focus-visible {
 /* Skeleton loading treatment */
 .mw-skeleton[aria-busy="true"] {
   --skeleton-tone: color-mix(in oklab, var(--mw-surface), var(--mw-text) 7%);
-  --skeleton-highlight: color-mix(in oklab, var(--mw-surface-elevated), var(--mw-text) 16%);
+  --skeleton-highlight: color-mix(in oklab, var(--mw-surface-elevated), var(--mw-accent-secondary) 14%);
 }
 
 .mw-skeleton-bar {
-  background-color: var(--skeleton-tone, #16233a);
+  background-color: var(--skeleton-tone, var(--mw-surface-secondary));
   border-radius: 0.5rem;
   color: transparent;
   user-select: none;
@@ -794,12 +1017,98 @@ a:focus-visible {
   .mw-touch-key,
   .mw-input,
   .mw-select,
+  .mw-tabs-rail,
   dialog.mw-modal {
     border: 1px solid CanvasText;
     background-image: none;
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
     box-shadow: none;
+  }
+  .mw-tab-pill-indicator {
+    background-image: none;
+    background-color: transparent;
+    border: 2px solid CanvasText;
+    box-shadow: none;
+  }
+}
+
+/* Segmented sliding-pill tabs (Electric Violet) */
+.mw-tabs-rail {
+  position: relative;
+  overflow-x: auto;
+  scrollbar-width: none;
+  max-inline-size: 100%;
+}
+
+.mw-tabs-rail::-webkit-scrollbar {
+  display: none;
+}
+
+.mw-tab-pill-indicator {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 0;
+  border-radius: 0.625rem;
+  pointer-events: none;
+  border: 1px solid rgba(196, 181, 253, 0.42);
+  background-color: #6d4aff;
+  background-image: linear-gradient(
+    135deg var(--in-oklab),
+    #7750ff 0%,
+    #6d4aff 100%
+  );
+  box-shadow:
+    0 6px 20px -4px rgba(139, 92, 246, 0.45),
+    inset 0 1px 0 rgba(245, 243, 255, 0.24);
+  transform: translate3d(var(--tab-x, 0px), var(--tab-y, 0px), 0);
+  width: var(--tab-w, 0px);
+  height: var(--tab-h, 0px);
+}
+
+.mw-tab-button {
+  position: relative;
+  z-index: 1;
+  transition: color 160ms ease;
+}
+
+.mw-tab-button[aria-selected="true"]::after {
+  content: "";
+  position: absolute;
+  left: 0.75rem;
+  right: 0.75rem;
+  bottom: 0.25rem;
+  height: 2px;
+  border-radius: 9999px;
+  background-color: rgba(245, 243, 255, 0.85);
+}
+
+@media (forced-colors: active) {
+  .mw-tab-button[aria-selected="true"]::after {
+    background-color: CanvasText;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .mw-tab-pill-indicator {
+    transition:
+      transform 210ms cubic-bezier(0.22, 1, 0.36, 1),
+      width 210ms cubic-bezier(0.22, 1, 0.36, 1),
+      height 210ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .mw-tab-panel-fade {
+    animation: mw-panel-enter 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  @keyframes mw-panel-enter {
+    from {
+      opacity: 0;
+      transform: translateY(4px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
   }
 }
 
@@ -862,28 +1171,13 @@ a:focus-visible {
 
 .mw-toast-card {
   pointer-events: auto;
-  background-color: rgba(18, 29, 48, 0.9);
-  background-image: linear-gradient(
-    165deg var(--in-oklab),
-    rgba(22, 35, 58, 0.92),
-    rgba(13, 20, 34, 0.96)
-  );
+  background-color: var(--mw-glass-floating-bg);
   backdrop-filter: blur(22px);
   -webkit-backdrop-filter: blur(22px);
   border: 1px solid var(--mw-border-strong);
   border-radius: var(--mw-radius-control);
   padding: var(--mw-space-2);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.08),
-    0 20px 44px rgba(0, 0, 0, 0.56);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-  }
+    inset 0 1px 0 var(--mw-glass-highlight),
+    var(--mw-shadow-floating);
 }

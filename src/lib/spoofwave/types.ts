@@ -206,4 +206,12 @@ export const PROVIDER_CAPABILITY_MATRIX: ProviderCapabilityItem[] = [
     details:
       "SpoofWave mentions a portal browser webphone in prefix docs but omits WSS URL, SIP realm, and ephemeral WebRTC credentials from API docs. Configurable optionally via env if supplied by provider support.",
   },
+  {
+    id: "billing_topup",
+    feature: "Direct wallet top-up & payment initiation",
+    status: "undocumented",
+    endpoint: "Not present in openapi.yaml v1.0.0",
+    details:
+      "SpoofWave exposes balance readback via POST /api/call but provides no official wallet top-up, deposit invoice, or payment-method API in openapi.yaml v1.0.0. Direct in-dashboard top-ups require an official billing/payment API from SpoofWave.",
+  },
 ];

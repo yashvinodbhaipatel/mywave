@@ -448,7 +448,7 @@ export default function SipAccountsPage() {
 
           <GlassCard elevation="elevated" padding="default">
             <div className="flex items-center gap-2">
-              <Lock className="h-4 w-4 text-[#22C55E]" aria-hidden="true" />
+              <Lock className="h-4 w-4 text-[var(--mw-success-ink)]" aria-hidden="true" />
               <h2 className="mw-type-card-title">Credential Protection</h2>
             </div>
             <p className="mw-type-supporting-sm mt-2">
@@ -610,47 +610,47 @@ export default function SipAccountsPage() {
               <tbody>
                 {filteredAndSorted.map((acc) => (
                   <tr key={acc.id}>
-                    <th scope="row" data-label="ID" className="font-mono text-sky-300">
+                    <th scope="row" data-label="ID" className="font-mono text-[var(--mw-brand-ink)]">
                       #{acc.id}
                     </th>
                     <td data-label="Username">
-                      <div className="font-mono font-semibold text-slate-100">
+                      <div className="font-mono font-semibold text-[var(--mw-text)]">
                         {acc.username}
                       </div>
                       {acc.name !== acc.username && (
-                        <div className="text-xs text-slate-400">{acc.name}</div>
+                        <div className="text-xs text-[var(--mw-text-secondary)]">{acc.name}</div>
                       )}
                     </td>
                     <td data-label="Mode & Host">
-                      <div className="font-mono text-xs uppercase text-sky-300">
+                      <div className="font-mono text-xs uppercase text-[var(--mw-brand-ink)]">
                         {acc.mode}
                       </div>
-                      <div className="font-mono text-xs text-slate-300">
+                      <div className="font-mono text-xs text-[var(--mw-text-secondary)]">
                         {acc.host ?? "—"}
                       </div>
                     </td>
                     <td data-label="Caller ID" className="font-mono text-xs">
                       {acc.callerId ? (
-                        <span className="text-emerald-300">+{acc.callerId}</span>
+                        <span className="text-[var(--mw-success-ink)]">+{acc.callerId}</span>
                       ) : (
-                        <span className="text-slate-400">Not set</span>
+                        <span className="text-[var(--mw-text-muted)]">Not set</span>
                       )}
                     </td>
                     <td data-label="Password">
-                      <span className="inline-flex items-center gap-1.5 text-xs text-slate-300">
-                        <Lock className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
+                      <span className="inline-flex items-center gap-1.5 text-xs text-[var(--mw-text-secondary)]">
+                        <Lock className="h-3.5 w-3.5 text-[var(--mw-text-muted)]" aria-hidden="true" />
                         <span>{acc.passwordDisplay}</span>
                       </span>
                     </td>
-                    <td data-label="Codecs & NAT" className="text-xs text-slate-300 font-mono">
+                    <td data-label="Codecs & NAT" className="text-xs text-[var(--mw-text-secondary)] font-mono">
                       <div>{acc.codec ?? acc.allow ?? "Default"}</div>
-                      <div className="text-slate-400">
+                      <div className="text-[var(--mw-text-muted)]">
                         NAT: {acc.nat ?? "—"} · Max: {acc.maxContacts ?? "—"}
                       </div>
                     </td>
                     <td data-label="Status">
                       <StatusBadge
-                        variant={acc.status === 1 ? "success" : "neutral"}
+                        variant={acc.status === 1 ? "success" : "danger"}
                         pulse={acc.status === 1}
                         label={acc.statusLabel}
                       />
@@ -659,7 +659,7 @@ export default function SipAccountsPage() {
                       <button
                         type="button"
                         onClick={() => openEditCallerIdModal(acc)}
-                        className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-sky-500/35 bg-sky-950/35 px-2.5 py-1.5 text-xs font-medium text-sky-200 hover:bg-sky-900/45"
+                        className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[var(--mw-badge-info-border)] bg-[var(--mw-badge-info-bg)] px-2.5 py-1.5 text-xs font-medium text-[var(--mw-brand-ink)] transition-colors hover:bg-[var(--mw-control-hover)] hover:border-[#A78BFA]/55"
                       >
                         <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
                         <span>Edit Caller ID</span>
@@ -695,13 +695,13 @@ export default function SipAccountsPage() {
             <div>
               <h1
                 id={callerModalTitleId}
-                className="text-lg font-semibold text-slate-50"
+                className="mw-type-card-title text-lg"
               >
                 Edit Caller ID
               </h1>
-              <p className="mt-1 text-xs leading-relaxed text-slate-300">
+              <p className="mt-1 text-xs leading-relaxed text-[var(--mw-text-secondary)]">
                 Update the outbound Caller ID on SIP account{" "}
-                <strong className="font-mono text-sky-300">
+                <strong className="font-mono text-[var(--mw-brand-ink)]">
                   #{editingSipAccount?.id ?? "—"} (
                   {editingSipAccount?.username ?? "—"})
                 </strong>{" "}
@@ -713,7 +713,7 @@ export default function SipAccountsPage() {
               disabled={savingCallerId}
               onClick={closeEditCallerIdModal}
               aria-label="Close dialog"
-              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-800 hover:text-slate-100 disabled:opacity-50"
+              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-[var(--mw-text-secondary)] hover:bg-[var(--mw-control-hover)] hover:text-[var(--mw-text)] disabled:opacity-50"
             >
               <X className="h-4 w-4" aria-hidden="true" />
             </button>
@@ -722,10 +722,10 @@ export default function SipAccountsPage() {
           <div>
             <label
               htmlFor={callerInputId}
-              className="block text-xs font-medium text-slate-200"
+              className="block text-xs font-medium text-[var(--mw-text)]"
             >
               Caller ID Phone Number (E.164){" "}
-              <span aria-hidden="true" className="text-sky-400">
+              <span aria-hidden="true" className="text-[var(--mw-accent-bright)]">
                 *
               </span>
             </label>
@@ -746,9 +746,9 @@ export default function SipAccountsPage() {
               placeholder="+12025550123"
               className="mw-input mt-1.5 w-full font-mono"
             />
-            <p className="mt-1.5 text-[11px] text-slate-400">
+            <p className="mt-1.5 text-[11px] text-[var(--mw-text-secondary)]">
               Current provider value:{" "}
-              <span className="font-mono text-slate-200">
+              <span className="font-mono text-[var(--mw-text)]">
                 {editingSipAccount?.callerId
                   ? `+${editingSipAccount.callerId}`
                   : "Not set"}
@@ -758,7 +758,7 @@ export default function SipAccountsPage() {
 
           {authorizedPool.length > 0 && (
             <div className="space-y-2">
-              <p className="text-[11px] font-medium text-slate-300">
+              <p className="text-[11px] font-medium text-[var(--mw-text-secondary)]">
                 Authorized Caller ID Pool (click to select):
               </p>
               <div className="flex flex-wrap gap-2">
@@ -771,7 +771,7 @@ export default function SipAccountsPage() {
                       setCallerIdInput(entry.formatted);
                       setCallerIdError(null);
                     }}
-                    className="rounded-lg border border-sky-500/35 bg-sky-950/35 px-2.5 py-1 text-xs font-mono text-sky-200 hover:bg-sky-900/45 disabled:opacity-50"
+                    className="rounded-lg border border-[var(--mw-badge-info-border)] bg-[var(--mw-badge-info-bg)] px-2.5 py-1 text-xs font-mono text-[var(--mw-brand-ink)] hover:bg-[var(--mw-control-hover)] disabled:opacity-50"
                   >
                     {entry.formatted}
                   </button>
@@ -780,14 +780,14 @@ export default function SipAccountsPage() {
             </div>
           )}
 
-          <div className="flex items-start gap-2 rounded-xl border border-blue-500/30 bg-blue-950/20 p-3 text-xs leading-relaxed text-slate-300">
+          <div className="flex items-start gap-2 rounded-xl border border-[var(--mw-badge-info-border)] bg-[var(--mw-badge-info-bg)] p-3 text-xs leading-relaxed text-[var(--mw-text-secondary)]">
             <ShieldCheck
-              className="mt-0.5 h-4 w-4 shrink-0 text-sky-400"
+              className="mt-0.5 h-4 w-4 shrink-0 text-[var(--mw-brand-ink)]"
               aria-hidden="true"
             />
             <span>
               SIP ownership is verified on the server before submitting{" "}
-              <code className="font-mono text-slate-200">
+              <code className="font-mono text-[var(--mw-text)]">
                 {"{ sip_account_id, callerid }"}
               </code>{" "}
               to SpoofWave. Only assign numbers you own or are authorized to use;
@@ -799,10 +799,10 @@ export default function SipAccountsPage() {
             <p
               id={callerErrorId}
               role="alert"
-              className="flex items-start gap-2 rounded-xl border border-rose-500/40 bg-rose-950/35 px-3 py-2.5 text-xs text-rose-200"
+              className="flex items-start gap-2 rounded-xl border border-[#FB7185]/40 bg-[#FB7185]/14 px-3 py-2.5 text-xs text-[#FECDD3]"
             >
               <AlertCircle
-                className="mt-0.5 h-4 w-4 shrink-0 text-rose-400"
+                className="mt-0.5 h-4 w-4 shrink-0 text-[#FB7185]"
                 aria-hidden="true"
               />
               <span>{callerIdError}</span>
@@ -810,21 +810,22 @@ export default function SipAccountsPage() {
           )}
 
           <div className="flex flex-wrap justify-end gap-3 pt-1">
-            <button
-              type="button"
+            <Button
+              variant="secondary"
+              size="md"
               disabled={savingCallerId}
               onClick={closeEditCallerIdModal}
-              className="min-h-11 rounded-lg border border-[var(--mw-border-strong)] bg-slate-900 px-4 py-2 text-sm font-medium text-slate-200 hover:bg-slate-800 disabled:opacity-50"
             >
               Cancel
-            </button>
-            <button
+            </Button>
+            <Button
               type="submit"
+              variant="primary"
+              size="md"
               disabled={savingCallerId}
-              className="min-h-11 rounded-lg bg-blue-600 px-5 py-2 text-sm font-semibold text-white hover:bg-blue-500 disabled:opacity-50"
             >
               {savingCallerId ? "Saving..." : "Save Changes"}
-            </button>
+            </Button>
           </div>
         </form>
       </dialog>

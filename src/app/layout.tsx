@@ -21,8 +21,11 @@ export const metadata: Metadata = {
     template: "%s | MyWave",
   },
   description:
-    "Enterprise dark-mode telecommunications SaaS dashboard integrated with SpoofWave SIP operations and hosted WebRTC calling.",
+    "Modern Eclipse telecommunications SaaS dashboard integrated with SpoofWave SIP operations and hosted WebRTC calling.",
 };
+
+const THEME_INIT_SCRIPT =
+  'try{var v=localStorage.getItem("color-scheme");if(v==="dark"||v==="light"||v==="light dark"){document.querySelector(\'meta[name="color-scheme"]\').setAttribute("content",v);}}catch{}';
 
 export default function RootLayout({
   children,
@@ -35,7 +38,8 @@ export default function RootLayout({
       className={`${interSans.variable} ${jetbrainsMono.variable} h-full antialiased`}
     >
       <head>
-        <meta name="color-scheme" content="dark" />
+        <meta name="color-scheme" content="light dark" />
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
       </head>
       <body className="relative min-h-full bg-[var(--mw-bg)] text-[var(--mw-text)] flex flex-col">
         <div aria-hidden="true" className="mw-ambient-stage">

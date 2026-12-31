@@ -14,7 +14,7 @@ function ShellFallback() {
     <div className="min-h-screen bg-[var(--mw-bg)] flex items-center justify-center p-6">
       <div className="mw-skeleton flex flex-col items-center gap-3" aria-busy="true">
         <div className="mw-skeleton-bar h-10 w-36" />
-        <p className="text-sm text-slate-400">Verifying MyWave session...</p>
+        <p className="text-sm text-[var(--mw-text-secondary)]">Verifying MyWave session...</p>
       </div>
     </div>
   );

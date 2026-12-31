@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { PROVIDER_CAPABILITY_MATRIX } from "@/lib/spoofwave/types";
 import {
   assignAuthorizedCallerId,
   clearSpoofWaveCaches,
@@ -70,6 +71,14 @@ describe("SpoofWave SIP Sanitization & Rate Matching", () => {
 
     expect(match?.prefix).toBe("5511");
     expect(match?.destination).toBe("Brazil - Sao Paulo");
+  });
+
+  it("transparently marks SpoofWave billing and top-up endpoints as undocumented in OpenAPI", () => {
+    const billing = PROVIDER_CAPABILITY_MATRIX.find((item) => item.id === "billing_topup");
+    expect(billing).toBeDefined();
+    expect(billing?.status).toBe("undocumented");
+    expect(billing?.endpoint).toContain("Not present");
+    expect(billing?.details).toContain("openapi.yaml v1.0.0");
   });
 });
 

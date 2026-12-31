@@ -425,12 +425,12 @@ export default function DiagnosticsPage() {
                       className="mw-glass-well rounded-xl border p-4 space-y-2"
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
-                        <span className="text-xs font-semibold text-slate-100 min-w-0">
+                        <span className="text-xs font-semibold text-[var(--mw-text)] min-w-0">
                           {dim.label}
                         </span>
                         <StatusBadge variant={badgeVariant} label={badgeLabel} />
                       </div>
-                      <p className="text-[11px] leading-relaxed text-slate-300 [overflow-wrap:anywhere]">
+                      <p className="text-[11px] leading-relaxed text-[var(--mw-text-secondary)] [overflow-wrap:anywhere]">
                         {detailText}
                       </p>
                     </div>
@@ -442,13 +442,13 @@ export default function DiagnosticsPage() {
             {/* Siperb Hosted Gateway + SpoofWave SIP Trunk + Media Match Cards */}
             <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
               <section className="mw-card min-w-0 rounded-2xl border p-4 space-y-2.5 text-xs">
-                <h2 className="text-sm font-semibold text-slate-100">
+                <h2 className="mw-type-card-title text-sm">
                   Siperb Hosted SBC &amp; Provisioning
                 </h2>
                 <dl className="space-y-1.5">
                   <div className="flex flex-wrap justify-between gap-2">
-                    <dt className="text-slate-400">API / PAT</dt>
-                    <dd className="min-w-0 font-mono text-slate-100 [overflow-wrap:anywhere]">
+                    <dt className="text-[var(--mw-text-secondary)]">API / PAT</dt>
+                    <dd className="min-w-0 font-mono text-[var(--mw-text)] [overflow-wrap:anywhere]">
                       {report.siperb?.apiReachable
                         ? `Connected (${report.siperb.userIdMasked ?? "ok"})`
                         : report.siperb?.patConfigured
@@ -457,24 +457,24 @@ export default function DiagnosticsPage() {
                     </dd>
                   </div>
                   <div className="flex flex-wrap justify-between gap-2">
-                    <dt className="text-slate-400">Script Devices</dt>
-                    <dd className="min-w-0 font-mono text-sky-300">
+                    <dt className="text-[var(--mw-text-secondary)]">Script Devices</dt>
+                    <dd className="min-w-0 font-mono text-[var(--mw-brand-ink)]">
                       {report.siperb
                         ? `${report.siperb.scriptDevicesCount} script / ${report.siperb.totalDevices} total`
                         : "—"}
                     </dd>
                   </div>
                   <div className="flex flex-wrap justify-between gap-2">
-                    <dt className="text-slate-400">Target Connection</dt>
-                    <dd className="min-w-0 font-mono text-amber-200 [overflow-wrap:anywhere]">
+                    <dt className="text-[var(--mw-text-secondary)]">Target Connection</dt>
+                    <dd className="min-w-0 font-mono text-[var(--mw-warning-ink)] [overflow-wrap:anywhere]">
                       {report.siperb?.targetConnection
                         ? `${report.siperb.targetConnection.name} (${report.siperb.targetConnection.type})`
                         : report.siperb?.preferredConnectionName ?? "webwave"}
                     </dd>
                   </div>
                   <div className="flex flex-wrap justify-between gap-2">
-                    <dt className="text-slate-400">SBC / Registration</dt>
-                    <dd className="min-w-0 font-mono text-slate-200 break-all">
+                    <dt className="text-[var(--mw-text-secondary)]">SBC / Registration</dt>
+                    <dd className="min-w-0 font-mono text-[var(--mw-text)] break-all">
                       {report.siperb?.targetConnection?.sbcHost ?? "eu-west-1-sbc-1.siperb.com"}
                     </dd>
                   </div>
@@ -482,33 +482,33 @@ export default function DiagnosticsPage() {
               </section>
 
               <section className="mw-card min-w-0 rounded-2xl border p-4 space-y-2.5 text-xs">
-                <h2 className="text-sm font-semibold text-slate-100">
+                <h2 className="mw-type-card-title text-sm">
                   SpoofWave SIP &amp; Auth Status (Masked)
                 </h2>
                 <dl className="space-y-1.5">
                   <div className="flex flex-wrap justify-between gap-2">
-                    <dt className="text-slate-400">SIP Server</dt>
-                    <dd className="min-w-0 font-mono text-sky-300 [overflow-wrap:anywhere]">
+                    <dt className="text-[var(--mw-text-secondary)]">SIP Server</dt>
+                    <dd className="min-w-0 font-mono text-[var(--mw-brand-ink)] [overflow-wrap:anywhere]">
                       {report.spoofwaveTrunk.domain}:{report.spoofwaveTrunk.port} ({report.spoofwaveTrunk.transport})
                     </dd>
                   </div>
                   <div className="flex flex-wrap justify-between gap-2">
-                    <dt className="text-slate-400">DNS A Record</dt>
-                    <dd className="min-w-0 font-mono text-slate-200 [overflow-wrap:anywhere]">
+                    <dt className="text-[var(--mw-text-secondary)]">DNS A Record</dt>
+                    <dd className="min-w-0 font-mono text-[var(--mw-text)] [overflow-wrap:anywhere]">
                       {report.dnsProbe.resolvedIps[0] ?? "Unresolved"}
                     </dd>
                   </div>
                   <div className="flex flex-wrap justify-between gap-2">
-                    <dt className="text-slate-400">REST API Auth</dt>
-                    <dd className="min-w-0 font-mono text-slate-200 [overflow-wrap:anywhere]">
+                    <dt className="text-[var(--mw-text-secondary)]">REST API Auth</dt>
+                    <dd className="min-w-0 font-mono text-[var(--mw-text)] [overflow-wrap:anywhere]">
                       {report.authStatus.spoofwaveApiAuth}
                     </dd>
                   </div>
                   <div className="flex flex-wrap justify-between gap-2">
-                    <dt className="text-slate-400">Balance</dt>
+                    <dt className="text-[var(--mw-text-secondary)]">Balance</dt>
                     <dd
                       className={`min-w-0 font-mono font-semibold ${
-                        report.accountZeroBalance ? "text-amber-300" : "text-emerald-300"
+                        report.accountZeroBalance ? "text-[var(--mw-warning-icon)]" : "text-[var(--mw-success-ink)]"
                       }`}
                     >
                       {report.accountBalanceUsd ? `$${report.accountBalanceUsd} USD` : "—"}
@@ -518,50 +518,50 @@ export default function DiagnosticsPage() {
               </section>
 
               <section className="mw-card min-w-0 rounded-2xl border p-4 space-y-2.5 text-xs">
-                <h2 className="text-sm font-semibold text-slate-100">
+                <h2 className="mw-type-card-title text-sm">
                   WebRTC Media &amp; Codec Match
                 </h2>
                 <dl className="space-y-1.5">
                   <div className="flex flex-wrap justify-between gap-2">
-                    <dt className="text-slate-400">DTLS-SRTP</dt>
-                    <dd className="font-semibold text-emerald-300">
+                    <dt className="text-[var(--mw-text-secondary)]">DTLS-SRTP</dt>
+                    <dd className="font-semibold text-[var(--mw-success-ink)]">
                       {probe.dtlsSrtpSupported ? "Supported" : "Unavailable"}
                     </dd>
                   </div>
                   <div className="flex flex-wrap justify-between gap-2">
-                    <dt className="text-slate-400">Browser Codecs</dt>
-                    <dd className="min-w-0 font-mono text-slate-200 [overflow-wrap:anywhere]">
+                    <dt className="text-[var(--mw-text-secondary)]">Browser Codecs</dt>
+                    <dd className="min-w-0 font-mono text-[var(--mw-text)] [overflow-wrap:anywhere]">
                       {probe.audioCodecs.length > 0
                         ? probe.audioCodecs.slice(0, 4).join(", ")
                         : "WebRTC RTP"}
                     </dd>
                   </div>
                   <div className="flex flex-wrap justify-between gap-2">
-                    <dt className="text-slate-400">SpoofWave Codecs</dt>
-                    <dd className="min-w-0 font-mono text-amber-200 [overflow-wrap:anywhere]">
+                    <dt className="text-[var(--mw-text-secondary)]">SpoofWave Codecs</dt>
+                    <dd className="min-w-0 font-mono text-[var(--mw-warning-ink)] [overflow-wrap:anywhere]">
                       {report.mediaRequirements.spoofwaveTrunkFlags.slice(0, 4).join(", ")}
                     </dd>
                   </div>
                 </dl>
-                <p className="border-t border-[var(--mw-border)] pt-2 text-[11px] leading-relaxed text-slate-300 [overflow-wrap:anywhere]">
+                <p className="border-t border-[var(--mw-border)] pt-2 text-[11px] leading-relaxed text-[var(--mw-text-secondary)] [overflow-wrap:anywhere]">
                   {report.mediaRequirements.codecMatchNote}
                 </p>
               </section>
             </div>
 
             {/* SpoofWave Provider Transport Feasibility Assessment */}
-            <section className="mw-card rounded-2xl border border-amber-500/35 bg-amber-950/15 p-5 space-y-4">
+            <section className="mw-card rounded-2xl border border-[#FBBF24]/35 bg-[#FBBF24]/[0.07] p-5 space-y-4">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="flex items-start gap-3">
                   <ShieldAlert
-                    className="mt-0.5 h-5 w-5 shrink-0 text-amber-400"
+                    className="mt-0.5 h-5 w-5 shrink-0 text-[#FBBF24]"
                     aria-hidden="true"
                   />
                   <div>
-                    <h2 className="text-base font-semibold text-slate-100">
+                    <h2 className="mw-type-card-title">
                       SpoofWave Direct Browser WebRTC Determination
                     </h2>
-                    <p className="mt-1 text-xs leading-relaxed text-slate-200">
+                    <p className="mt-1 text-xs leading-relaxed text-[var(--mw-text-secondary)]">
                       {report.directSpoofWaveSummary}
                     </p>
                   </div>
@@ -576,11 +576,11 @@ export default function DiagnosticsPage() {
                 />
               </div>
 
-              <div className="rounded-xl border border-[var(--mw-border)] bg-[#081020] p-4 space-y-2">
-                <p className="text-xs font-semibold text-slate-200">
+              <div className="mw-glass-well rounded-xl border p-4 space-y-2">
+                <p className="text-xs font-semibold text-[var(--mw-text)]">
                   Missing Provider Requirements (from SpoofWave OpenAPI &amp; Live Account):
                 </p>
-                <ul className="list-disc space-y-1 pl-5 text-xs text-slate-300">
+                <ul className="list-disc space-y-1 pl-5 text-xs text-[var(--mw-text-secondary)]">
                   {report.missingProviderSpecs.map((item) => (
                     <li key={item}>{item}</li>
                   ))}
@@ -594,7 +594,7 @@ export default function DiagnosticsPage() {
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2 min-w-0">
                     <Stethoscope
-                      className="h-5 w-5 text-sky-400 shrink-0"
+                      className="h-5 w-5 text-[var(--mw-brand-ink)] shrink-0"
                       aria-hidden="true"
                     />
                     <h2 className="mw-type-card-title min-w-0">
@@ -617,31 +617,31 @@ export default function DiagnosticsPage() {
                         <div className="flex items-start gap-2 min-w-0">
                           {chk.status === "pass" ? (
                             <CheckCircle2
-                              className="mt-0.5 h-4 w-4 text-emerald-400 shrink-0"
+                              className="mt-0.5 h-4 w-4 text-[var(--mw-success-ink)] shrink-0"
                               aria-hidden="true"
                             />
                           ) : chk.status === "warn" ? (
                             <AlertTriangle
-                              className="mt-0.5 h-4 w-4 text-amber-400 shrink-0"
+                              className="mt-0.5 h-4 w-4 text-[var(--mw-warning-icon)] shrink-0"
                               aria-hidden="true"
                             />
                           ) : (
                             <XCircle
-                              className="mt-0.5 h-4 w-4 text-rose-400 shrink-0"
+                              className="mt-0.5 h-4 w-4 text-[var(--mw-danger-icon)] shrink-0"
                               aria-hidden="true"
                             />
                           )}
-                          <span className="min-w-0 text-xs font-semibold text-slate-100 [overflow-wrap:anywhere]">
+                          <span className="min-w-0 text-xs font-semibold text-[var(--mw-text)] [overflow-wrap:anywhere]">
                             {chk.label}
                           </span>
                         </div>
                         {chk.envKey && (
-                          <code className="min-w-0 max-w-full break-all text-[11px] font-mono text-sky-300">
+                          <code className="min-w-0 max-w-full break-all text-[11px] font-mono text-[var(--mw-brand-ink)]">
                             {chk.envKey}
                           </code>
                         )}
                       </div>
-                      <p className="mt-1.5 pl-6 text-xs leading-relaxed text-slate-300 [overflow-wrap:anywhere]">
+                      <p className="mt-1.5 pl-6 text-xs leading-relaxed text-[var(--mw-text-secondary)] [overflow-wrap:anywhere]">
                         {chk.detail}
                       </p>
                     </li>
@@ -655,24 +655,25 @@ export default function DiagnosticsPage() {
                   <h2 className="mw-type-card-title min-w-0">
                     Browser WebRTC &amp; WSS Probe
                   </h2>
-                  <Wifi className="h-5 w-5 text-sky-400 shrink-0" aria-hidden="true" />
+                  <Wifi className="h-5 w-5 text-[var(--mw-brand-ink)] shrink-0" aria-hidden="true" />
                 </div>
 
-                <p className="text-xs leading-relaxed text-slate-300 [overflow-wrap:anywhere]">
-                  Tests browser HTTPS context, <code className="font-mono">RTCPeerConnection</code>,
+                <p className="text-xs leading-relaxed text-[var(--mw-text-secondary)] [overflow-wrap:anywhere]">
+                  Tests browser HTTPS context, <code className="font-mono text-[var(--mw-text)]">RTCPeerConnection</code>,
                   microphone capture, and (when configured) performs a non-calling SIP{" "}
-                  <code className="font-mono">REGISTER</code> handshake to report real
+                  <code className="font-mono text-[var(--mw-text)]">REGISTER</code> handshake to report real
                   connection errors.
                 </p>
 
-                <button
-                  type="button"
+                <Button
+                  variant="primary"
+                  size="lg"
+                  fullWidth
                   onClick={() => void handleRunBrowserProbe()}
                   disabled={
                     probe.micStatus === "checking" ||
                     probe.wssProbeStatus === "running"
                   }
-                  className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-blue-600 to-sky-500 px-4 py-2 text-sm font-semibold text-white shadow-[0_6px_20px_-4px_rgba(37,99,235,0.45),inset_0_1px_0_rgba(255,255,255,0.2)] transition-all hover:from-blue-500 hover:to-sky-400 disabled:opacity-50"
                 >
                   <Mic className="h-4 w-4" aria-hidden="true" />
                   <span>
@@ -680,11 +681,11 @@ export default function DiagnosticsPage() {
                       ? "Probing WSS & SIP..."
                       : "Run Browser Mic & WSS Probe"}
                   </span>
-                </button>
+                </Button>
 
                 <div className="space-y-2.5 text-xs">
                   <div className="mw-glass-well rounded-xl border p-3.5 flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-slate-300">HTTPS / Secure Context</span>
+                    <span className="text-[var(--mw-text-secondary)]">HTTPS / Secure Context</span>
                     <StatusBadge
                       variant={probe.secureContext ? "success" : "danger"}
                       label={probe.secureContext ? "Secure" : "Insecure Context"}
@@ -692,7 +693,7 @@ export default function DiagnosticsPage() {
                   </div>
 
                   <div className="mw-glass-well rounded-xl border p-3.5 flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-slate-300">WebRTC API</span>
+                    <span className="text-[var(--mw-text-secondary)]">WebRTC API</span>
                     <StatusBadge
                       variant={probe.webrtcSupported ? "success" : "danger"}
                       label={probe.webrtcSupported ? "Supported" : "Unavailable"}
@@ -701,7 +702,7 @@ export default function DiagnosticsPage() {
 
                   <div className="mw-glass-well rounded-xl border p-3.5 space-y-1.5">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="text-slate-300">Microphone Permission</span>
+                      <span className="text-[var(--mw-text-secondary)]">Microphone Permission</span>
                       <StatusBadge
                         variant={
                           probe.micStatus === "granted"
@@ -714,12 +715,12 @@ export default function DiagnosticsPage() {
                         label={probe.micStatus.toUpperCase()}
                       />
                     </div>
-                    <p className="text-[11px] text-slate-400 [overflow-wrap:anywhere]">{probe.micDetail}</p>
+                    <p className="text-[11px] text-[var(--mw-text-secondary)] [overflow-wrap:anywhere]">{probe.micDetail}</p>
                   </div>
 
                   <div className="mw-glass-well rounded-xl border p-3.5 space-y-1.5">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="text-slate-300">ICE / STUN / TURN Gather</span>
+                      <span className="text-[var(--mw-text-secondary)]">ICE / STUN / TURN Gather</span>
                       <StatusBadge
                         variant={
                           probe.iceProbeStatus === "pass"
@@ -733,12 +734,12 @@ export default function DiagnosticsPage() {
                         label={probe.iceProbeStatus.toUpperCase()}
                       />
                     </div>
-                    <p className="text-[11px] text-slate-400 [overflow-wrap:anywhere]">{probe.iceProbeDetail}</p>
+                    <p className="text-[11px] text-[var(--mw-text-secondary)] [overflow-wrap:anywhere]">{probe.iceProbeDetail}</p>
                   </div>
 
                   <div className="mw-glass-well rounded-xl border p-3.5 space-y-1.5">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="text-slate-300">WSS &amp; SIP REGISTER</span>
+                      <span className="text-[var(--mw-text-secondary)]">WSS &amp; SIP REGISTER</span>
                       <StatusBadge
                         variant={
                           probe.wssProbeStatus === "pass"
@@ -750,7 +751,7 @@ export default function DiagnosticsPage() {
                         label={probe.wssProbeStatus.toUpperCase()}
                       />
                     </div>
-                    <p className="text-[11px] text-slate-300 [overflow-wrap:anywhere]">
+                    <p className="text-[11px] text-[var(--mw-text-secondary)] [overflow-wrap:anywhere]">
                       {probe.wssProbeDetail}
                     </p>
                   </div>
@@ -759,10 +760,10 @@ export default function DiagnosticsPage() {
             </div>
 
             {/* Live SIP Account Transport Table */}
-            <section className="mw-card rounded-2xl border border-[var(--mw-border)] bg-[var(--mw-surface)] p-5 space-y-4">
+            <section className="mw-card rounded-2xl border p-5 space-y-4">
               <div className="flex items-center gap-2">
-                <Server className="h-5 w-5 text-sky-400" aria-hidden="true" />
-                <h2 className="text-base font-semibold text-slate-100">
+                <Server className="h-5 w-5 text-[var(--mw-brand-ink)]" aria-hidden="true" />
+                <h2 className="mw-type-card-title">
                   Live SpoofWave SIP Account Compatibility ({report.sipAccounts.length})
                 </h2>
               </div>
@@ -786,7 +787,7 @@ export default function DiagnosticsPage() {
                       <tr>
                         <td
                           colSpan={5}
-                          className="py-6 text-center text-sm text-slate-300"
+                          className="py-6 text-center text-sm text-[var(--mw-text-secondary)]"
                         >
                           No SpoofWave SIP accounts loaded.
                         </td>
@@ -797,22 +798,22 @@ export default function DiagnosticsPage() {
                           <th scope="row" data-label="SIP Account" className="font-mono">
                             #{acc.id} — {acc.username}
                           </th>
-                          <td data-label="Mode" className="font-mono text-xs uppercase text-sky-300">
+                          <td data-label="Mode" className="font-mono text-xs uppercase text-[var(--mw-brand-ink)]">
                             {acc.mode}
                           </td>
-                          <td data-label="Codecs & NAT" className="font-mono text-xs text-slate-300">
+                          <td data-label="Codecs & NAT" className="font-mono text-xs text-[var(--mw-text-secondary)]">
                             <div>{acc.codec ?? "—"}</div>
-                            <div className="text-slate-400">{acc.nat ?? "—"}</div>
+                            <div className="text-[var(--mw-text-muted)]">{acc.nat ?? "—"}</div>
                           </td>
                           <td data-label="Caller ID" className="font-mono text-xs">
                             {acc.callerId ? (
-                              <span className="text-emerald-300">+{acc.callerId}</span>
+                              <span className="text-[var(--mw-success-ink)]">+{acc.callerId}</span>
                             ) : (
-                              <span className="text-slate-400">Unset</span>
+                              <span className="text-[var(--mw-text-muted)]">Unset</span>
                             )}
                           </td>
                           <td data-label="Compatibility">
-                            <p className="text-xs leading-relaxed text-slate-200">
+                            <p className="text-xs leading-relaxed text-[var(--mw-text-secondary)]">
                               {acc.compatibilityNote}
                             </p>
                           </td>
@@ -825,13 +826,13 @@ export default function DiagnosticsPage() {
             </section>
 
             {/* Hosted Gateway Architecture Blueprint */}
-            <section className="mw-card rounded-2xl border border-sky-500/30 bg-[var(--mw-surface)] p-5 space-y-4">
+            <section className="mw-card rounded-2xl border border-[#A78BFA]/30 p-5 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <h2 className="text-base font-semibold text-slate-100">
+                  <h2 className="mw-type-card-title">
                     Hosted Gateway Architecture (Zero VPS Required with Siperb)
                   </h2>
-                  <p className="mt-1 text-xs text-slate-300">
+                  <p className="mt-1 text-xs text-[var(--mw-text-secondary)]">
                     Keeps MyWave on GitHub &amp; Vercel while bridging browser WebRTC WSS + DTLS-SRTP to SpoofWave via Siperb&apos;s SBC.
                   </p>
                 </div>
@@ -845,36 +846,36 @@ export default function DiagnosticsPage() {
                 />
               </div>
 
-              <pre className="overflow-x-auto rounded-xl border border-[var(--mw-border)] bg-[#081020] p-4 font-mono text-xs leading-relaxed text-sky-200">
+              <pre className="mw-glass-well overflow-x-auto rounded-xl border p-4 font-mono text-xs leading-relaxed text-[var(--mw-brand-ink)]">
                 {report.gatewayArchitecture.diagramLines.join("\n")}
               </pre>
 
               <div className="grid grid-cols-1 gap-4 lg:grid-cols-3 text-xs">
                 <div className="mw-glass-well min-w-0 rounded-xl border p-4 space-y-2">
-                  <h3 className="font-semibold text-slate-100">
+                  <h3 className="font-semibold text-[var(--mw-text)]">
                     Minimum Requirements
                   </h3>
-                  <ul className="list-disc space-y-1 pl-4 text-slate-300 [overflow-wrap:anywhere]">
+                  <ul className="list-disc space-y-1 pl-4 text-[var(--mw-text-secondary)] [overflow-wrap:anywhere]">
                     {report.gatewayArchitecture.minimumHostRequirements.map((item) => (
                       <li key={item}>{item}</li>
                     ))}
                   </ul>
                 </div>
                 <div className="mw-glass-well min-w-0 rounded-xl border p-4 space-y-2">
-                  <h3 className="font-semibold text-slate-100">
+                  <h3 className="font-semibold text-[var(--mw-text)]">
                     Network / Firewall Paths
                   </h3>
-                  <ul className="list-disc space-y-1 pl-4 font-mono text-[11px] text-slate-300 [overflow-wrap:anywhere]">
+                  <ul className="list-disc space-y-1 pl-4 font-mono text-[11px] text-[var(--mw-text-secondary)] [overflow-wrap:anywhere]">
                     {report.gatewayArchitecture.requiredPorts.map((item) => (
                       <li key={item}>{item}</li>
                     ))}
                   </ul>
                 </div>
                 <div className="mw-glass-well min-w-0 rounded-xl border p-4 space-y-2">
-                  <h3 className="font-semibold text-slate-100">
+                  <h3 className="font-semibold text-[var(--mw-text)]">
                     Provider Verification Checklist
                   </h3>
-                  <ul className="list-disc space-y-1 pl-4 text-slate-300 [overflow-wrap:anywhere]">
+                  <ul className="list-disc space-y-1 pl-4 text-[var(--mw-text-secondary)] [overflow-wrap:anywhere]">
                     {report.gatewayArchitecture.questionsForSpoofWave.map((item) => (
                       <li key={item}>{item}</li>
                     ))}
@@ -884,11 +885,11 @@ export default function DiagnosticsPage() {
             </section>
 
             {/* Troubleshooting Guide */}
-            <section className="mw-card rounded-2xl border border-[var(--mw-border)] bg-[var(--mw-surface)] p-5 space-y-3">
-              <h2 className="text-base font-semibold text-slate-100">
+            <section className="mw-card rounded-2xl border p-5 space-y-3">
+              <h2 className="mw-type-card-title">
                 Troubleshooting &amp; Deployment Notes
               </h2>
-              <ol className="list-decimal space-y-1.5 pl-5 text-xs leading-relaxed text-slate-300">
+              <ol className="list-decimal space-y-1.5 pl-5 text-xs leading-relaxed text-[var(--mw-text-secondary)]">
                 {report.troubleshootingSteps.map((step) => (
                   <li key={step}>{step}</li>
                 ))}
@@ -898,7 +899,7 @@ export default function DiagnosticsPage() {
             {/* Self-Hosted Asterisk / FreeSWITCH Integration Blueprint */}
             <GlassCard elevation="elevated" padding="default" className="space-y-4">
               <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-                <div>
+                <div className="min-w-0 flex-1">
                   <h2 className="mw-type-card-title">
                     Self-Hosted Asterisk / FreeSWITCH WebRTC Gateway Templates
                   </h2>
@@ -920,8 +921,8 @@ export default function DiagnosticsPage() {
               </div>
 
               {selectedTemplate && (
-                <div className="space-y-4">
-                  <p className="text-xs text-slate-300">
+                <div key={activeGatewayTab} className="mw-tab-panel-fade space-y-4">
+                  <p className="text-xs text-[var(--mw-text-secondary)]">
                     {selectedTemplate.summary}
                   </p>
                   <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
@@ -930,8 +931,8 @@ export default function DiagnosticsPage() {
                         key={file.filename}
                         className="mw-glass-well min-w-0 rounded-xl border overflow-hidden flex flex-col"
                       >
-                        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--mw-border)] bg-white/[0.03] px-3.5 py-2">
-                          <span className="font-mono text-xs font-semibold text-sky-300 break-all">
+                        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--mw-border)] bg-[var(--mw-control-bg)] px-3.5 py-2">
+                          <span className="font-mono text-xs font-semibold text-[var(--mw-brand-ink)] break-all">
                             {file.filename}
                           </span>
                           <button
@@ -939,11 +940,11 @@ export default function DiagnosticsPage() {
                             onClick={() =>
                               void handleCopy(file.filename, file.content)
                             }
-                            className="inline-flex items-center gap-1 rounded-md border border-[var(--mw-border-strong)] bg-slate-900 px-2 py-1 text-[11px] text-slate-200 hover:bg-slate-800"
+                            className="inline-flex items-center gap-1 rounded-md border border-[var(--mw-border-strong)] bg-[var(--mw-surface-secondary)] px-2 py-1 text-[11px] text-[var(--mw-text)] transition-colors hover:border-[#A78BFA]/45 hover:bg-[var(--mw-control-hover)]"
                           >
                             {copiedFile === file.filename ? (
                               <>
-                                <Check className="h-3 w-3 text-emerald-400" />
+                                <Check className="h-3 w-3 text-[var(--mw-success-ink)]" />
                                 <span>Copied</span>
                               </>
                             ) : (
@@ -954,7 +955,7 @@ export default function DiagnosticsPage() {
                             )}
                           </button>
                         </div>
-                        <pre className="overflow-x-auto p-3.5 text-[11px] leading-relaxed font-mono text-slate-200">
+                        <pre className="overflow-x-auto p-3.5 text-[11px] leading-relaxed font-mono text-[var(--mw-text)]">
                           {file.content}
                         </pre>
                       </div>

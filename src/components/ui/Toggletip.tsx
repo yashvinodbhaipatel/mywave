@@ -49,7 +49,7 @@ export function Toggletip({ label, content, className = "" }: ToggletipProps) {
         aria-expanded={open}
         aria-controls={panelId}
         onClick={() => setOpen((prev) => !prev)}
-        className="inline-flex h-6 w-6 items-center justify-center rounded-full border border-[var(--mw-border)] bg-white/[0.045] text-[var(--mw-text-secondary)] transition-colors duration-150 hover:border-cyan-400/40 hover:text-[var(--mw-accent-bright)]"
+        className="inline-flex h-6 w-6 items-center justify-center rounded-full border border-[var(--mw-border)] bg-[var(--mw-control-bg)] text-[var(--mw-text-secondary)] transition-colors duration-150 hover:border-[#A78BFA]/45 hover:text-[var(--mw-brand-ink)]"
       >
         <HelpCircle className="h-3.5 w-3.5" aria-hidden="true" />
       </button>

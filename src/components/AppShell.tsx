@@ -18,6 +18,7 @@ import {
   X,
 } from "lucide-react";
 import { MyWaveLogo } from "./MyWaveLogo";
+import { ThemeToggle } from "./ThemeToggle";
 import { useToast } from "./ToastProvider";
 import { Button } from "./ui/Button";
 
@@ -77,7 +78,7 @@ function NavLinksList({
     <div className="space-y-6">
       {NAV_GROUPS.map((section) => (
         <div key={section.group} className="space-y-2">
-          <p className="px-4 text-[11px] font-medium text-[var(--mw-text-muted)]">
+          <p className="px-4 text-[11px] font-medium text-[var(--mw-text-secondary)]">
             {section.group}
           </p>
           <ul className="space-y-1" role="list">
@@ -95,21 +96,21 @@ function NavLinksList({
                     aria-current={active ? "page" : undefined}
                     className={`group relative flex min-h-11 items-center gap-3 rounded-xl px-4 py-2 text-sm font-medium transition-all duration-150 ${
                       active
-                        ? "border border-[#3B82F6]/40 bg-gradient-to-r from-[#3B82F6]/20 via-[#22D3EE]/8 to-transparent text-[var(--mw-text)] shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_6px_20px_-8px_rgba(59,130,246,0.4)]"
-                        : "border border-transparent text-[var(--mw-text-secondary)] hover:border-[var(--mw-border)] hover:bg-white/[0.04] hover:text-[var(--mw-text)]"
+                        ? "border border-[#8B5CF6]/45 bg-gradient-to-r from-[#8B5CF6]/22 via-[#6D4AFF]/10 to-transparent text-[var(--mw-text)] shadow-[inset_0_1px_0_rgba(245,243,255,0.1),0_6px_22px_-8px_rgba(139,92,246,0.45)]"
+                        : "border border-transparent text-[var(--mw-text-secondary)] hover:border-[var(--mw-border)] hover:bg-[#8B5CF6]/[0.06] hover:text-[var(--mw-text)]"
                     }`}
                   >
                     {active && (
                       <span
                         aria-hidden="true"
-                        className="absolute left-1.5 top-2.5 bottom-2.5 w-0.5 rounded-full bg-[var(--mw-accent-bright)] shadow-[0_0_8px_rgba(34,211,238,0.85)]"
+                        className="absolute left-1.5 top-2.5 bottom-2.5 w-0.5 rounded-full bg-[var(--mw-accent-secondary)] shadow-[0_0_10px_rgba(167,139,250,0.9)]"
                       />
                     )}
                     <Icon
                       className={`h-4 w-4 shrink-0 transition-colors ${
                         active
                           ? "text-[var(--mw-accent-bright)]"
-                          : "text-[var(--mw-text-muted)] group-hover:text-[var(--mw-text-secondary)]"
+                          : "text-[var(--mw-text-secondary)] group-hover:text-[var(--mw-text)]"
                       }`}
                       aria-hidden="true"
                     />
@@ -132,13 +133,13 @@ function WorkspaceSidebarCard() {
         <span className="text-xs font-semibold text-[var(--mw-text)]">
           MyWave Cloud
         </span>
-        <span className="inline-flex items-center gap-1.5 rounded-full border border-[#22C55E]/30 bg-[#22C55E]/12 px-2 py-0.5 text-[11px] font-medium text-[#86EFAC]">
-          <span className="h-1.5 w-1.5 rounded-full bg-[#22C55E]" aria-hidden="true" />
+        <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--mw-badge-success-border)] bg-[var(--mw-badge-success-bg)] px-2 py-0.5 text-[11px] font-medium text-[var(--mw-success-ink)]">
+          <span className="h-1.5 w-1.5 rounded-full bg-[var(--mw-success-ink)]" aria-hidden="true" />
           Owner
         </span>
       </div>
       <div className="flex items-center gap-2 text-[11px] text-[var(--mw-text-secondary)]">
-        <ShieldCheck className="h-3.5 w-3.5 text-[#22C55E] shrink-0" aria-hidden="true" />
+        <ShieldCheck className="h-3.5 w-3.5 text-[var(--mw-success-ink)] shrink-0" aria-hidden="true" />
         <span className="truncate">Server-side API &amp; SIP proxy</span>
       </div>
     </div>
@@ -278,6 +279,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
         <div className="border-t border-[var(--mw-border)] p-4 space-y-2">
           <WorkspaceSidebarCard />
+          <ThemeToggle />
           <Button
             variant="secondary"
             size="md"
@@ -301,7 +303,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             aria-expanded={drawerOpen}
             aria-controls="mw-mobile-drawer"
             onClick={openDrawer}
-            className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[var(--mw-border-strong)] bg-white/[0.045] text-[var(--mw-text)] transition-colors hover:bg-white/[0.09]"
+            className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[var(--mw-border-strong)] bg-[var(--mw-control-bg)] text-[var(--mw-text)] transition-colors hover:bg-[var(--mw-control-hover)]"
           >
             <Menu className="h-5 w-5" aria-hidden="true" />
           </button>
@@ -309,16 +311,19 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <MyWaveLogo />
           </Link>
         </div>
-        <Button
-          variant="secondary"
-          size="sm"
-          onClick={handleSignOut}
-          disabled={signingOut}
-          aria-label="Sign out"
-        >
-          <LogOut className="h-4 w-4" aria-hidden="true" />
-          <span>Sign out</span>
-        </Button>
+        <div className="flex items-center gap-2 shrink-0">
+          <ThemeToggle compact />
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={handleSignOut}
+            disabled={signingOut}
+            aria-label="Sign out"
+          >
+            <LogOut className="h-4 w-4" aria-hidden="true" />
+            <span>Sign out</span>
+          </Button>
+        </div>
       </header>
 
       {/* Mobile Native Dialog Drawer */}
@@ -342,7 +347,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 autoFocus
                 onClick={closeDrawer}
                 aria-label="Close navigation menu"
-                className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-[var(--mw-text-secondary)] hover:bg-white/[0.06] hover:text-[var(--mw-text)]"
+                className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-[var(--mw-text-secondary)] hover:bg-[var(--mw-control-hover)] hover:text-[var(--mw-text)]"
               >
                 <X className="h-5 w-5" aria-hidden="true" />
               </button>
@@ -352,6 +357,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </div>
             <div className="border-t border-[var(--mw-border)] p-4 space-y-2">
               <WorkspaceSidebarCard />
+              <ThemeToggle />
               <Button
                 variant="secondary"
                 size="md"
@@ -400,7 +406,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   {active && (
                     <span
                       aria-hidden="true"
-                      className="absolute inset-x-4 top-0 h-0.5 rounded-full bg-[var(--mw-accent-bright)] shadow-[0_0_12px_rgba(34,211,238,0.85)]"
+                      className="absolute inset-x-4 top-0 h-0.5 rounded-full bg-[var(--mw-accent-secondary)] shadow-[0_0_12px_rgba(167,139,250,0.9)]"
                     />
                   )}
                   <Icon

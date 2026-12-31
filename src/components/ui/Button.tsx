@@ -13,17 +13,17 @@ export type ButtonSize = "xs" | "sm" | "md" | "lg";
 
 const VARIANT_CLASSES: Record<ButtonVariant, string> = {
   primary:
-    "border border-blue-400/30 bg-gradient-to-r from-[#3B82F6] to-sky-500 text-white shadow-[0_8px_24px_-6px_rgba(59,130,246,0.52),inset_0_1px_0_rgba(255,255,255,0.22)] hover:from-blue-500 hover:to-sky-400",
+    "border border-[#A78BFA]/40 bg-gradient-to-r from-[#7B52F6] to-[#6D4AFF] text-[#F5F3FF] shadow-[0_8px_24px_-6px_rgba(139,92,246,0.52),inset_0_1px_0_rgba(245,243,255,0.24)] hover:from-[#8B5CF6] hover:to-[#7B52F6]",
   secondary:
-    "border border-[var(--mw-border-strong)] bg-white/[0.045] text-[var(--mw-text)] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] hover:bg-white/[0.09] hover:border-slate-400/35",
+    "border border-[var(--mw-border-strong)] bg-[var(--mw-control-bg)] text-[var(--mw-text)] shadow-[inset_0_1px_0_var(--mw-glass-highlight)] hover:bg-[var(--mw-control-hover)] hover:border-[#A78BFA]/45",
   ghost:
-    "border border-transparent bg-transparent text-[var(--mw-text-secondary)] hover:bg-white/[0.05] hover:text-[var(--mw-text)]",
+    "border border-transparent bg-transparent text-[var(--mw-text-secondary)] hover:bg-[var(--mw-control-hover)] hover:text-[var(--mw-text)]",
   info:
-    "border border-cyan-400/30 bg-cyan-500/10 text-cyan-200 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] hover:bg-cyan-500/18 hover:border-cyan-400/45",
+    "border border-[var(--mw-badge-info-border)] bg-[var(--mw-badge-info-bg)] text-[var(--mw-brand-ink)] shadow-[inset_0_1px_0_var(--mw-glass-highlight)] hover:bg-[var(--mw-control-hover)] hover:border-[#A78BFA]/55",
   success:
-    "border border-emerald-400/30 bg-emerald-600/90 text-white shadow-[0_8px_20px_-6px_rgba(34,197,94,0.45),inset_0_1px_0_rgba(255,255,255,0.2)] hover:bg-emerald-500",
+    "border border-[#5CE1B9]/45 bg-gradient-to-r from-[#5CE1B9] to-[#2DD4BF] text-[#090A12] font-semibold shadow-[0_8px_20px_-6px_rgba(92,225,185,0.42),inset_0_1px_0_rgba(255,255,255,0.28)] hover:brightness-105",
   danger:
-    "border border-rose-400/30 bg-gradient-to-b from-rose-500 to-rose-600 text-white shadow-[0_8px_20px_-6px_rgba(244,63,94,0.42),inset_0_1px_0_rgba(255,255,255,0.18)] hover:from-rose-400 hover:to-rose-500",
+    "border border-[#FB7185]/45 bg-gradient-to-b from-[#D62250] to-[#BE123C] text-[#F5F3FF] shadow-[0_8px_20px_-6px_rgba(251,113,133,0.45),inset_0_1px_0_rgba(255,255,255,0.18)] hover:from-[#E11D48] hover:to-[#C9204B]",
 };
 
 const SIZE_CLASSES: Record<ButtonSize, string> = {

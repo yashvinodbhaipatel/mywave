@@ -186,13 +186,13 @@ export default function CallHistoryPage() {
             <div className="min-w-0 lg:col-span-2">
               <label
                 htmlFor={searchId}
-                className="block text-xs font-medium text-slate-300"
+                className="block text-xs font-medium text-[var(--mw-text-secondary)]"
               >
                 Search Destination, Caller ID, or Account
               </label>
               <div className="relative mt-1.5">
                 <Search
-                  className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
+                  className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--mw-text-muted)]"
                   aria-hidden="true"
                 />
                 <input
@@ -209,7 +209,7 @@ export default function CallHistoryPage() {
             <div>
               <label
                 htmlFor={accountId}
-                className="block text-xs font-medium text-slate-300"
+                className="block text-xs font-medium text-[var(--mw-text-secondary)]"
               >
                 SIP Account
               </label>
@@ -231,7 +231,7 @@ export default function CallHistoryPage() {
             <div>
               <label
                 htmlFor={statusId}
-                className="block text-xs font-medium text-slate-300"
+                className="block text-xs font-medium text-[var(--mw-text-secondary)]"
               >
                 Call Status
               </label>
@@ -253,7 +253,7 @@ export default function CallHistoryPage() {
               <div>
                 <label
                   htmlFor={dateFromId}
-                  className="block text-xs font-medium text-slate-300"
+                  className="block text-xs font-medium text-[var(--mw-text-secondary)]"
                 >
                   From
                 </label>
@@ -268,7 +268,7 @@ export default function CallHistoryPage() {
               <div>
                 <label
                   htmlFor={dateToId}
-                  className="block text-xs font-medium text-slate-300"
+                  className="block text-xs font-medium text-[var(--mw-text-secondary)]"
                 >
                   To
                 </label>
@@ -352,7 +352,20 @@ export default function CallHistoryPage() {
                       {row.durationSeconds}s
                     </td>
                     <td data-label="Status">
-                      <StatusBadge variant="info" label={row.status} />
+                      <StatusBadge
+                        variant={
+                          row.status.toLowerCase() === "answered"
+                            ? "success"
+                            : row.status.toLowerCase() === "failed" ||
+                                row.status.toLowerCase() === "rejected"
+                              ? "danger"
+                              : row.status.toLowerCase() === "busy" ||
+                                  row.status.toLowerCase() === "no_answer"
+                                ? "warning"
+                                : "info"
+                        }
+                        label={row.status}
+                      />
                     </td>
                   </tr>
                 ))

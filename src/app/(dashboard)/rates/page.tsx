@@ -11,6 +11,7 @@ import {
   RefreshCw,
   Search,
 } from "lucide-react";
+import { BillingTopUpCard } from "@/components/BillingTopUpCard";
 import { ProviderNotice } from "@/components/ProviderNotice";
 import { StatusBadge } from "@/components/StatusBadge";
 import { useToast } from "@/components/ToastProvider";
@@ -309,8 +310,8 @@ export default function BalanceAndRatesPage() {
           { label: "Voice & Trunks" },
           { label: "Balance & Rates" },
         ]}
-        title="Balance & Calling Rates"
-        subtitle="Live SpoofWave USD account balance, 31 public Call billing plans, and SMS routes."
+        title="Balance, Billing & Calling Rates"
+        subtitle="Live SpoofWave USD wallet, in-dashboard top-up workflow, 31 Call billing plans, and SMS routes."
         actions={
           <Button
             variant="secondary"
@@ -336,7 +337,7 @@ export default function BalanceAndRatesPage() {
           elevation="hero"
           label="Account Balance"
           icon={Coins}
-          iconToneClass="text-[#22D3EE] border-[#22D3EE]/30 bg-[#22D3EE]/12"
+          iconToneClass="text-[var(--mw-success-ink)] border-[var(--mw-badge-success-border)] bg-[var(--mw-badge-success-bg)]"
           value={
             accountBalance
               ? `$${Number.parseFloat(accountBalance.balance).toFixed(4)}`
@@ -354,12 +355,12 @@ export default function BalanceAndRatesPage() {
         <MetricCard
           label="Call Rate Units"
           icon={Phone}
-          iconToneClass="text-[#3B82F6] border-[#3B82F6]/30 bg-[#3B82F6]/12"
+          iconToneClass="text-[var(--mw-brand-ink)] border-[var(--mw-badge-info-border)] bg-[var(--mw-badge-info-bg)]"
           value="USD / min"
           valueClassName="!text-xl font-sans"
           supporting={
             <>
-              Billed in <span className="font-mono text-[var(--mw-accent-bright)]">initblock / billingblock</span>{" "}
+              Billed in <span className="font-mono text-[var(--mw-brand-ink)]">initblock / billingblock</span>{" "}
               second increments ({plans.length || "—"} plans available).
             </>
           }
@@ -368,7 +369,7 @@ export default function BalanceAndRatesPage() {
         <MetricCard
           label="SMS Route Units"
           icon={MessageSquare}
-          iconToneClass="text-[#22C55E] border-[#22C55E]/30 bg-[#22C55E]/12"
+          iconToneClass="text-[var(--mw-success-ink)] border-[var(--mw-badge-success-border)] bg-[var(--mw-badge-success-bg)]"
           value="USD / seg"
           valueClassName="!text-xl font-sans"
           supporting={
@@ -378,6 +379,26 @@ export default function BalanceAndRatesPage() {
           }
         />
       </section>
+
+      <BillingTopUpCard
+        id="billing-topup"
+        balance={accountBalance?.balance ?? null}
+        currency={accountBalance?.currency ?? "USD"}
+        planName={accountBalance?.planName ?? null}
+        providerError={accountError}
+        syncing={refreshing}
+        onSyncBalance={() => loadCallRates({ forceRefresh: true })}
+        onBalanceUpdated={(next) => {
+          if (next) {
+            setAccountBalance({
+              balance: next.balance,
+              currency: next.currency,
+              planId: next.planId,
+              planName: next.planName,
+            });
+          }
+        }}
+      />
 
       {/* Longest-Prefix Destination Rate Estimator */}
       <GlassCard elevation="elevated" padding="default">
@@ -399,7 +420,7 @@ export default function BalanceAndRatesPage() {
           <div className="flex-1">
             <label
               htmlFor={lookupInputId}
-              className="block text-xs font-medium text-slate-300"
+              className="block text-xs font-medium text-[var(--mw-text-secondary)]"
             >
               International Number (with country code)
             </label>
@@ -413,49 +434,50 @@ export default function BalanceAndRatesPage() {
               className="mw-input mt-1.5 w-full font-mono"
             />
           </div>
-          <button
+          <Button
             type="submit"
+            variant="primary"
+            size="lg"
             disabled={lookupLoading}
-            className="min-h-12 rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-blue-500 disabled:opacity-60"
           >
             {lookupLoading ? "Matching..." : "Check Exact Rate"}
-          </button>
+          </Button>
         </form>
 
         {lookupError && (
-          <p role="alert" className="mt-3 text-xs text-rose-300">
+          <p role="alert" className="mt-3 text-xs text-[var(--mw-danger-ink)]">
             {lookupError}
           </p>
         )}
 
         {lookupResult && (
-          <div className="mw-glass-well mt-4 rounded-xl border border-blue-400/30 p-4">
+          <div className="mw-glass-well mt-4 rounded-xl border border-[#A78BFA]/35 p-4">
             {lookupResult.match ? (
               <div className="flex flex-wrap items-center justify-between gap-4">
                 <div>
-                  <p className="text-xs text-slate-400">
+                  <p className="text-xs text-[var(--mw-text-secondary)]">
                     Matched Prefix{" "}
-                    <span className="font-mono text-sky-300">
+                    <span className="font-mono text-[var(--mw-brand-ink)]">
                       +{lookupResult.match.prefix}
                     </span>{" "}
                     for <span className="font-mono">+{lookupResult.numberDigits}</span>
                   </p>
-                  <p className="mt-1 text-base font-semibold text-slate-50">
+                  <p className="mt-1 text-base font-semibold text-[var(--mw-text)]">
                     {lookupResult.match.destination} ({lookupResult.match.planName})
                   </p>
                 </div>
                 <div className="text-right">
-                  <p className="text-2xl font-bold text-emerald-300 font-mono tabular-nums">
+                  <p className="text-2xl font-bold text-[var(--mw-success-ink)] font-mono tabular-nums">
                     ${lookupResult.match.rateFormatted} USD/min
                   </p>
-                  <p className="text-xs text-slate-400 font-mono">
+                  <p className="text-xs text-[var(--mw-text-secondary)] font-mono">
                     Billing increment: {lookupResult.match.initBlock}s /{" "}
                     {lookupResult.match.billingBlock}s
                   </p>
                 </div>
               </div>
             ) : (
-              <p className="text-sm text-amber-200">
+              <p className="text-sm text-[var(--mw-warning-ink)]">
                 No matching prefix found on plan #{lookupResult.planId} for +
                 {lookupResult.numberDigits}.
               </p>
@@ -493,7 +515,7 @@ export default function BalanceAndRatesPage() {
                 <div className="min-w-0 md:col-span-4">
                   <label
                     htmlFor={planSelectId}
-                    className="block text-xs font-medium text-slate-300"
+                    className="block text-xs font-medium text-[var(--mw-text-secondary)]"
                   >
                     Calling Plan
                   </label>
@@ -523,13 +545,13 @@ export default function BalanceAndRatesPage() {
                 <div className="min-w-0 md:col-span-6">
                   <label
                     htmlFor={callSearchId}
-                    className="block text-xs font-medium text-slate-300"
+                    className="block text-xs font-medium text-[var(--mw-text-secondary)]"
                   >
                     Country / Destination / Dialing Prefix
                   </label>
                   <div className="relative mt-1.5">
                     <Search
-                      className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
+                      className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--mw-text-muted)]"
                       aria-hidden="true"
                     />
                     <input
@@ -544,19 +566,21 @@ export default function BalanceAndRatesPage() {
                 </div>
 
                 <div className="min-w-0 md:col-span-2">
-                  <button
+                  <Button
                     type="submit"
+                    variant="primary"
+                    size="lg"
+                    fullWidth
                     disabled={loadingCall}
-                    className="min-h-12 w-full rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-500 disabled:opacity-60"
                   >
                     Search
-                  </button>
+                  </Button>
                 </div>
               </form>
             </search>
 
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-xs text-slate-400">Quick filters:</span>
+              <span className="text-xs text-[var(--mw-text-secondary)]">Quick filters:</span>
               {QUICK_FILTERS.map((preset) => (
                 <button
                   key={preset}
@@ -569,8 +593,8 @@ export default function BalanceAndRatesPage() {
                   }}
                   className={`rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
                     callQuery.toLowerCase() === preset.toLowerCase()
-                      ? "border-sky-400/50 bg-sky-500/20 text-sky-200"
-                      : "border-[var(--mw-border)] bg-slate-900 text-slate-300 hover:bg-slate-800"
+                      ? "border-[#A78BFA]/50 bg-[#8B5CF6]/20 text-[#F5F3FF]"
+                      : "border-[var(--mw-border)] bg-[var(--mw-surface-secondary)] text-[var(--mw-text-secondary)] hover:border-[#A78BFA]/35 hover:text-[var(--mw-text)]"
                   }`}
                 >
                   {preset}
@@ -653,13 +677,13 @@ export default function BalanceAndRatesPage() {
                 <tbody>
                   {loadingCall ? (
                     <tr>
-                      <td colSpan={5} className="py-8 text-center text-sm text-slate-300">
+                      <td colSpan={5} className="py-8 text-center text-sm text-[var(--mw-text-secondary)]">
                         Loading live SpoofWave Call rates...
                       </td>
                     </tr>
                   ) : !callData || callData.rates.length === 0 ? (
                     <tr>
-                      <td colSpan={5} className="py-8 text-center text-sm text-slate-300">
+                      <td colSpan={5} className="py-8 text-center text-sm text-[var(--mw-text-secondary)]">
                         {callQuery
                           ? `No destinations found matching "${callQuery}".`
                           : "Enter a destination or dialing prefix above to search Call rates."}
@@ -671,22 +695,22 @@ export default function BalanceAndRatesPage() {
                         <th scope="row" data-label="Destination" className="font-medium">
                           {rate.destination}
                         </th>
-                        <td data-label="Prefix" className="font-mono text-sky-300">
+                        <td data-label="Prefix" className="font-mono text-[var(--mw-brand-ink)]">
                           +{rate.prefix}
                         </td>
                         <td
                           data-label="Rate (USD/min)"
-                          className="font-mono font-semibold text-emerald-300 tabular-nums"
+                          className="font-mono font-semibold text-[var(--mw-success-ink)] tabular-nums"
                         >
                           ${rate.rateFormatted}
                         </td>
                         <td
                           data-label="Billing Block"
-                          className="font-mono text-xs text-slate-300"
+                          className="font-mono text-xs text-[var(--mw-text-secondary)]"
                         >
                           {rate.initBlock}s / {rate.billingBlock}s
                         </td>
-                        <td data-label="Plan" className="text-xs text-slate-300">
+                        <td data-label="Plan" className="text-xs text-[var(--mw-text-secondary)]">
                           {rate.planName}
                         </td>
                       </tr>
@@ -697,36 +721,36 @@ export default function BalanceAndRatesPage() {
             </div>
 
             {callData && callData.totalPages > 1 && (
-              <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-slate-300">
+              <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-[var(--mw-text-secondary)]">
                 <span>
                   Page {callData.page} of {callData.totalPages} (
                   {callData.totalCount.toLocaleString()} total matches)
                 </span>
                 <div className="flex gap-2">
-                  <button
-                    type="button"
+                  <Button
+                    variant="secondary"
+                    size="sm"
                     disabled={callData.page <= 1 || loadingCall}
                     onClick={() => {
                       const prev = Math.max(1, callData.page - 1);
                       setCallPage(prev);
                       void loadCallRates({ page: prev });
                     }}
-                    className="min-h-10 rounded-lg border border-[var(--mw-border-strong)] bg-slate-900 px-3.5 py-1.5 font-medium hover:bg-slate-800 disabled:opacity-50"
                   >
                     Previous
-                  </button>
-                  <button
-                    type="button"
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    size="sm"
                     disabled={callData.page >= callData.totalPages || loadingCall}
                     onClick={() => {
                       const next = Math.min(callData.totalPages, callData.page + 1);
                       setCallPage(next);
                       void loadCallRates({ page: next });
                     }}
-                    className="min-h-10 rounded-lg border border-[var(--mw-border-strong)] bg-slate-900 px-3.5 py-1.5 font-medium hover:bg-slate-800 disabled:opacity-50"
                   >
                     Next
-                  </button>
+                  </Button>
                 </div>
               </div>
             )}
@@ -741,13 +765,13 @@ export default function BalanceAndRatesPage() {
                 <div className="flex-1">
                   <label
                     htmlFor={smsSearchId}
-                    className="block text-xs font-medium text-slate-300"
+                    className="block text-xs font-medium text-[var(--mw-text-secondary)]"
                   >
                     Filter SMS Countries or Prefix
                   </label>
                   <div className="relative mt-1.5">
                     <Search
-                      className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
+                      className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--mw-text-muted)]"
                       aria-hidden="true"
                     />
                     <input
@@ -760,13 +784,14 @@ export default function BalanceAndRatesPage() {
                     />
                   </div>
                 </div>
-                <button
+                <Button
                   type="submit"
+                  variant="primary"
+                  size="lg"
                   disabled={loadingSms}
-                  className="min-h-12 rounded-xl bg-blue-600 px-5 py-2 text-sm font-semibold text-white hover:bg-blue-500 disabled:opacity-60"
                 >
                   Filter SMS
-                </button>
+                </Button>
               </form>
             </search>
 
@@ -792,13 +817,13 @@ export default function BalanceAndRatesPage() {
                 <tbody>
                   {loadingSms ? (
                     <tr>
-                      <td colSpan={4} className="py-8 text-center text-sm text-slate-300">
+                      <td colSpan={4} className="py-8 text-center text-sm text-[var(--mw-text-secondary)]">
                         Loading live SMS routes...
                       </td>
                     </tr>
                   ) : !smsData || smsData.countries.length === 0 ? (
                     <tr>
-                      <td colSpan={4} className="py-8 text-center text-sm text-slate-300">
+                      <td colSpan={4} className="py-8 text-center text-sm text-[var(--mw-text-secondary)]">
                         No SMS routes matched your search.
                       </td>
                     </tr>
@@ -808,12 +833,12 @@ export default function BalanceAndRatesPage() {
                         <th scope="row" data-label="Country" className="font-medium">
                           {c.country}
                         </th>
-                        <td data-label="Prefix" className="font-mono text-sky-300">
+                        <td data-label="Prefix" className="font-mono text-[var(--mw-brand-ink)]">
                           {c.prefix}
                         </td>
                         <td
                           data-label="Default Price"
-                          className="font-mono font-semibold text-emerald-300 tabular-nums"
+                          className="font-mono font-semibold text-[var(--mw-success-ink)] tabular-nums"
                         >
                           ${Number.parseFloat(c.default_price).toFixed(4)}
                         </td>

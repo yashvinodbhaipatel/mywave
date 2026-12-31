@@ -44,7 +44,7 @@ export function GlassCard({
         ELEVATION_CLASSES[elevation],
         PADDING_CLASSES[padding],
         interactive
-          ? "transition-all duration-200 ease-out hover:-translate-y-0.5 hover:border-blue-400/35 hover:shadow-[0_18px_40px_rgba(0,0,0,0.34)]"
+          ? "transition-all duration-200 ease-out hover:-translate-y-0.5 hover:border-[#A78BFA]/40 hover:shadow-[0_18px_40px_rgba(4,4,10,0.42),0_0_24px_-12px_rgba(139,92,246,0.28)]"
           : "",
         className,
       ]

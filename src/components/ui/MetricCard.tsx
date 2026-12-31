@@ -20,7 +20,7 @@ export function MetricCard({
   value,
   supporting,
   icon: Icon,
-  iconToneClass = "text-sky-300 border-sky-400/25 bg-sky-500/12",
+  iconToneClass = "text-[var(--mw-brand-ink)] border-[var(--mw-badge-info-border)] bg-[var(--mw-badge-info-bg)]",
   elevation = "elevated",
   badge,
   valueClassName = "",

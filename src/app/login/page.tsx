@@ -96,7 +96,7 @@ export default function LoginPage() {
     <div className="relative flex min-h-screen flex-col items-center justify-center overflow-hidden bg-transparent px-4 py-12">
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(34,211,238,0.08),transparent_56%)]"
+        className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top,rgba(139,92,246,0.14),transparent_56%),radial-gradient(ellipse_at_bottom_right,rgba(92,225,185,0.06),transparent_50%)]"
       />
 
       <main className="relative z-10 w-full max-w-md space-y-6">
@@ -117,16 +117,16 @@ export default function LoginPage() {
             role="status"
             elevation="elevated"
             padding="compact"
-            className="border-[#F59E0B]/35 bg-[#F59E0B]/10 text-amber-100"
+            className="border-[var(--mw-badge-warning-border)] bg-[var(--mw-badge-warning-bg)] text-[var(--mw-text)]"
           >
             <div className="flex items-start gap-4">
               <ShieldAlert
-                className="mt-0.5 h-5 w-5 shrink-0 text-[#F59E0B]"
+                className="mt-0.5 h-5 w-5 shrink-0 text-[var(--mw-warning-icon)]"
                 aria-hidden="true"
               />
               <div>
                 <p className="text-sm font-semibold">Server Environment Incomplete</p>
-                <ul className="mt-2 space-y-1 text-xs text-amber-200/90">
+                <ul className="mt-2 space-y-1 text-xs text-[var(--mw-warning-ink)]">
                   {!health.ownerPasswordConfigured && (
                     <li>• Set <code className="font-mono">MYWAVE_PASSWORD</code></li>
                   )}
@@ -191,7 +191,7 @@ export default function LoginPage() {
                   onClick={() => setShowPassword((prev) => !prev)}
                   aria-pressed={showPassword}
                   aria-label={showPassword ? "Hide password" : "Show password"}
-                  className="absolute inset-y-1 right-1.5 inline-flex w-10 items-center justify-center rounded-lg text-[var(--mw-text-secondary)] hover:bg-white/[0.06] hover:text-[var(--mw-text)]"
+                  className="absolute inset-y-1 right-1.5 inline-flex w-10 items-center justify-center rounded-lg text-[var(--mw-text-secondary)] hover:bg-[var(--mw-control-hover)] hover:text-[var(--mw-text)]"
                 >
                   {showPassword ? (
                     <EyeOff className="h-4 w-4" aria-hidden="true" />
@@ -201,8 +201,8 @@ export default function LoginPage() {
                 </button>
               </div>
               {fieldError && (
-                <p id={errorId} className="mt-2 flex items-center gap-1.5 text-xs text-rose-300">
-                  <AlertCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <p id={errorId} className="mt-2 flex items-center gap-1.5 text-xs text-[var(--mw-danger-ink)]">
+                  <AlertCircle className="h-3.5 w-3.5 shrink-0 text-[var(--mw-danger-icon)]" aria-hidden="true" />
                   <span>{fieldError}</span>
                 </p>
               )}
@@ -211,9 +211,9 @@ export default function LoginPage() {
             {serverError && (
               <div
                 role="alert"
-                className="flex items-start gap-2 rounded-xl border border-[#F43F5E]/40 bg-[#F43F5E]/12 px-4 py-3 text-sm text-rose-200"
+                className="flex items-start gap-2 rounded-xl border border-[var(--mw-badge-danger-border)] bg-[var(--mw-badge-danger-bg)] px-4 py-3 text-sm text-[var(--mw-danger-ink)]"
               >
-                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#F43F5E]" aria-hidden="true" />
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[var(--mw-danger-icon)]" aria-hidden="true" />
                 <span>{serverError}</span>
               </div>
             )}
@@ -231,7 +231,7 @@ export default function LoginPage() {
 
           <div className="mt-6 flex items-center justify-between border-t border-[var(--mw-border)] pt-4 text-xs text-[var(--mw-text-secondary)]">
             <span className="inline-flex items-center gap-1.5">
-              <ShieldCheck className="h-4 w-4 text-[#22C55E]" aria-hidden="true" />
+              <ShieldCheck className="h-4 w-4 text-[var(--mw-success-ink)]" aria-hidden="true" />
               Signed HTTP-Only Cookie
             </span>
             <span>No client API keys</span>

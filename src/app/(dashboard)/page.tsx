@@ -230,23 +230,40 @@ export default function OverviewPage() {
             elevation="hero"
             label="Account Balance"
             icon={Coins}
-            iconToneClass="text-[#22D3EE] border-[#22D3EE]/30 bg-[#22D3EE]/12"
+            iconToneClass="text-[var(--mw-brand-ink)] border-[var(--mw-badge-info-border)] bg-[var(--mw-badge-info-bg)]"
             value={
               data?.account
                 ? `$${Number(data.account.balanceNumber).toFixed(2)}`
                 : "—"
             }
             supporting={
-              data?.account
-                ? `${data.account.balance} USD · Plan: ${data.account.planName ?? "Unassigned"}`
-                : "Requires live SpoofWave key"
+              data?.account ? (
+                <>
+                  {data.account.balance} USD · Plan:{" "}
+                  {data.account.planName ?? "Unassigned"}
+                  {data.account.balanceNumber <= 0 && (
+                    <>
+                      {" "}
+                      ·{" "}
+                      <Link
+                        href="/rates#topup-modal"
+                        className="font-semibold text-[var(--mw-brand-ink)] underline underline-offset-2 hover:text-[var(--mw-text)]"
+                      >
+                        Top up
+                      </Link>
+                    </>
+                  )}
+                </>
+              ) : (
+                "Requires live SpoofWave key"
+              )
             }
           />
 
           <MetricCard
             label="SIP Accounts"
             icon={Server}
-            iconToneClass="text-[#3B82F6] border-[#3B82F6]/30 bg-[#3B82F6]/12"
+            iconToneClass="text-[var(--mw-brand-ink)] border-[var(--mw-badge-info-border)] bg-[var(--mw-badge-info-bg)]"
             value={data?.account ? sipCount : "—"}
             supporting={
               data?.account
@@ -260,8 +277,10 @@ export default function OverviewPage() {
             icon={data?.providerConnected ? Wifi : WifiOff}
             iconToneClass={
               data?.providerConnected
-                ? "text-[#22C55E] border-[#22C55E]/30 bg-[#22C55E]/12"
-                : "text-[#F59E0B] border-[#F59E0B]/30 bg-[#F59E0B]/12"
+                ? "text-[var(--mw-success-ink)] border-[var(--mw-badge-success-border)] bg-[var(--mw-badge-success-bg)]"
+                : data?.providerConfigured
+                  ? "text-[var(--mw-danger-icon)] border-[var(--mw-badge-danger-border)] bg-[var(--mw-badge-danger-bg)]"
+                  : "text-[var(--mw-warning-icon)] border-[var(--mw-badge-warning-border)] bg-[var(--mw-badge-warning-bg)]"
             }
             value=""
             badge={
@@ -273,7 +292,7 @@ export default function OverviewPage() {
                   label={`Cooldown (${data.throttle.cooldownRemainingSeconds}s)`}
                 />
               ) : data?.providerConfigured ? (
-                <StatusBadge variant="warning" label="Upstream Error" />
+                <StatusBadge variant="danger" label="Disconnected" />
               ) : (
                 <StatusBadge variant="neutral" label="Key Missing" />
               )
@@ -290,7 +309,7 @@ export default function OverviewPage() {
           <MetricCard
             label="Call Analytics & CLI Pool"
             icon={Activity}
-            iconToneClass="text-[var(--mw-text-secondary)] border-[var(--mw-border)] bg-white/[0.045]"
+            iconToneClass="text-[var(--mw-text-secondary)] border-[var(--mw-border)] bg-[var(--mw-control-bg)]"
             value=""
             badge={
               <div className="flex items-center gap-2">
@@ -325,7 +344,7 @@ export default function OverviewPage() {
           className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between"
         >
           <div className="flex flex-wrap items-center gap-2 min-w-0 flex-1">
-            <BadgeCheck className="h-5 w-5 text-[#22C55E] shrink-0" aria-hidden="true" />
+            <BadgeCheck className="h-5 w-5 text-[var(--mw-success-ink)] shrink-0" aria-hidden="true" />
             <span className="text-xs font-medium text-[var(--mw-text-secondary)]">
               Active Outbound Caller ID
             </span>
@@ -352,7 +371,7 @@ export default function OverviewPage() {
                 )}
               </>
             ) : (
-              <span className="text-xs text-[#F59E0B]">
+              <span className="text-xs text-[#FBBF24]">
                 No provider-permitted Caller ID assigned yet
               </span>
             )}
@@ -401,8 +420,8 @@ export default function OverviewPage() {
             },
             {
               href: "/rates",
-              title: "Balance & Rates",
-              desc: "Live USD balance, 31 Call plans, longest-prefix lookup, and SMS routes.",
+              title: "Balance, Rates & Top-Up",
+              desc: "Live USD wallet, in-dashboard top-up modal & history, 31 Call plans, and SMS routes.",
               icon: Coins,
             },
             {
@@ -433,7 +452,7 @@ export default function OverviewPage() {
                   className="h-full"
                 >
                   <div className="flex items-center justify-between">
-                    <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#3B82F6]/30 bg-[#3B82F6]/12 text-[var(--mw-accent-bright)]">
+                    <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#A78BFA]/30 bg-[#8B5CF6]/14 text-[var(--mw-accent-bright)]">
                       <Icon className="h-5 w-5" aria-hidden="true" />
                     </div>
                     <ArrowRight

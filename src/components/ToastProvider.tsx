@@ -111,10 +111,10 @@ function ToastItem({
 
   const iconClass =
     toast.tone === "success"
-      ? "text-emerald-400"
+      ? "text-[var(--mw-success-ink)]"
       : toast.tone === "error"
-        ? "text-rose-400"
-        : "text-sky-400";
+        ? "text-[var(--mw-danger-icon)]"
+        : "text-[var(--mw-brand-ink)]";
 
   return (
     <div
@@ -124,16 +124,16 @@ function ToastItem({
     >
       <Icon className={`mt-0.5 h-5 w-5 shrink-0 ${iconClass}`} aria-hidden="true" />
       <div className="min-w-0 flex-1">
-        <p className="text-sm font-semibold text-slate-100">{toast.title}</p>
+        <p className="text-sm font-semibold text-[var(--mw-text)]">{toast.title}</p>
         {toast.detail && (
-          <p className="mt-0.5 text-xs leading-relaxed text-slate-300">{toast.detail}</p>
+          <p className="mt-0.5 text-xs leading-relaxed text-[var(--mw-text-secondary)]">{toast.detail}</p>
         )}
       </div>
       <button
         type="button"
         onClick={() => onDismiss(toast.id)}
         aria-label={`Dismiss ${toast.title}`}
-        className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-slate-400 hover:bg-slate-800 hover:text-slate-100"
+        className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-[var(--mw-text-secondary)] hover:bg-[var(--mw-control-hover)] hover:text-[var(--mw-text)]"
       >
         <X className="h-4 w-4" aria-hidden="true" />
       </button>

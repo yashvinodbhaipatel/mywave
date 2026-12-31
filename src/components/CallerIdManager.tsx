@@ -69,7 +69,7 @@ function renderVerificationBadge(status: CallerIdVerificationStatus) {
             label="No extra verification needed"
             className="whitespace-normal text-left sm:whitespace-nowrap"
           />
-          <p className="text-[11px] text-slate-400">
+          <p className="text-[11px] text-[var(--mw-text-secondary)]">
             Assigned by SIP account · SpoofWave does not confirm independent
             ownership verification.
           </p>
@@ -494,16 +494,16 @@ export function CallerIdManager({
       noValidate
       className={
         isInline
-          ? "mw-glass-well rounded-xl border border-blue-400/35 p-4 space-y-4"
+          ? "mw-glass-well rounded-xl border border-[#A78BFA]/35 p-4 space-y-4"
           : "p-6 space-y-6"
       }
     >
       <div className="flex items-start justify-between gap-4">
         <div>
-          <h3 id={modalTitleId} className="text-base font-semibold text-slate-50">
+          <h3 id={modalTitleId} className="mw-type-card-title">
             {editingItem ? "Edit & Reassign Caller ID" : "Add & Assign Caller ID"}
           </h3>
-          <p className="mt-1 text-xs leading-relaxed text-slate-300">
+          <p className="mt-1 text-xs leading-relaxed text-[var(--mw-text-secondary)]">
             {editingItem ? (
               <>
                 Update the display name, or change the Caller ID number by
@@ -524,7 +524,7 @@ export function CallerIdManager({
           disabled={savingForm}
           onClick={() => setFormOpen(false)}
           aria-label="Close form"
-          className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-800 hover:text-slate-100"
+          className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-[var(--mw-text-secondary)] hover:bg-[var(--mw-control-hover)] hover:text-[var(--mw-text)]"
         >
           <X className="h-4 w-4" aria-hidden="true" />
         </button>
@@ -534,10 +534,10 @@ export function CallerIdManager({
         <div>
           <label
             htmlFor={numberInputId}
-            className="block text-xs font-medium text-slate-200"
+            className="block text-xs font-medium text-[var(--mw-text)]"
           >
             Phone Number (E.164){" "}
-            <span aria-hidden="true" className="text-sky-400">
+            <span aria-hidden="true" className="text-[var(--mw-accent-bright)]">
               *
             </span>
           </label>
@@ -561,9 +561,9 @@ export function CallerIdManager({
         <div>
           <label
             htmlFor={labelInputId}
-            className="block text-xs font-medium text-slate-200"
+            className="block text-xs font-medium text-[var(--mw-text)]"
           >
-            Display Name <span aria-hidden="true" className="text-sky-400">*</span>
+            Display Name <span aria-hidden="true" className="text-[var(--mw-accent-bright)]">*</span>
           </label>
           <input
             id={labelInputId}
@@ -584,10 +584,10 @@ export function CallerIdManager({
       <div>
         <label
           htmlFor={formSipSelectId}
-          className="block text-xs font-medium text-slate-200"
+          className="block text-xs font-medium text-[var(--mw-text)]"
         >
           SIP Account{" "}
-          <span aria-hidden="true" className="text-sky-400">
+          <span aria-hidden="true" className="text-[var(--mw-accent-bright)]">
             *
           </span>
         </label>
@@ -613,7 +613,7 @@ export function CallerIdManager({
           )}
         </select>
         {editingItem && (
-          <p className="mt-1 text-[11px] text-slate-400">
+          <p className="mt-1 text-[11px] text-[var(--mw-text-secondary)]">
             Changing the phone number will assign it to the selected SIP account
             through SpoofWave.
           </p>
@@ -624,10 +624,10 @@ export function CallerIdManager({
         <p
           id={formErrorId}
           role="alert"
-          className="flex items-start gap-2 rounded-xl border border-rose-500/40 bg-rose-950/35 px-3 py-2.5 text-xs text-rose-200"
+          className="flex items-start gap-2 rounded-xl border border-[#FB7185]/40 bg-[#FB7185]/14 px-3 py-2.5 text-xs text-[#FECDD3]"
         >
           <AlertCircle
-            className="mt-0.5 h-4 w-4 shrink-0 text-rose-400"
+            className="mt-0.5 h-4 w-4 shrink-0 text-[#FB7185]"
             aria-hidden="true"
           />
           <span>{formError}</span>
@@ -635,25 +635,26 @@ export function CallerIdManager({
       )}
 
       <div className="flex flex-wrap justify-end gap-3">
-        <button
-          type="button"
+        <Button
+          variant="secondary"
+          size="sm"
           disabled={savingForm}
           onClick={() => setFormOpen(false)}
-          className="min-h-10 rounded-xl border border-[var(--mw-border-strong)] bg-slate-900 px-4 py-2 text-xs font-medium text-slate-200 hover:bg-slate-800 disabled:opacity-50"
         >
           Cancel
-        </button>
-        <button
+        </Button>
+        <Button
           type="submit"
+          variant="primary"
+          size="sm"
           disabled={savingForm || (!editingItem && sipAccounts.length === 0)}
-          className="min-h-10 rounded-xl bg-blue-600 px-5 py-2 text-xs font-semibold text-white hover:bg-blue-500 disabled:opacity-50"
         >
           {savingForm
             ? "Assigning..."
             : editingItem
               ? "Save Changes"
               : "Save and Assign"}
-        </button>
+        </Button>
       </div>
     </form>
   );
@@ -699,7 +700,7 @@ export function CallerIdManager({
               <Link
                 href="/caller-ids"
                 onClick={onCloseModal}
-                className="inline-flex items-center gap-1 text-xs font-medium text-[var(--mw-accent-bright)] hover:text-cyan-200"
+                className="inline-flex items-center gap-1 text-xs font-medium text-[var(--mw-accent-bright)] hover:text-[var(--mw-text)]"
               >
                 <span>Full Page</span>
                 <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
@@ -734,7 +735,7 @@ export function CallerIdManager({
                 type="button"
                 onClick={onCloseModal}
                 aria-label="Close Caller ID manager"
-                className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-[var(--mw-border-strong)] bg-white/[0.045] text-[var(--mw-text-secondary)] hover:bg-white/[0.09] hover:text-[var(--mw-text)]"
+                className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-[var(--mw-border-strong)] bg-[var(--mw-control-bg)] text-[var(--mw-text-secondary)] hover:bg-[var(--mw-control-hover)] hover:text-[var(--mw-text)]"
               >
                 <X className="h-5 w-5" aria-hidden="true" />
               </button>
@@ -750,35 +751,35 @@ export function CallerIdManager({
         <div
           role="alertdialog"
           aria-label="Confirm delete Caller ID"
-          className="rounded-xl border border-rose-500/40 bg-rose-950/30 p-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
+          className="rounded-xl border border-[var(--mw-badge-danger-border)] bg-[var(--mw-badge-danger-bg)] p-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
         >
           <div className="flex items-start gap-2.5">
             <AlertTriangle
-              className="mt-0.5 h-5 w-5 shrink-0 text-rose-400"
+              className="mt-0.5 h-5 w-5 shrink-0 text-[var(--mw-danger-icon)]"
               aria-hidden="true"
             />
-            <p className="text-xs leading-relaxed text-rose-100">
+            <p className="text-xs leading-relaxed text-[var(--mw-danger-ink)]">
               Delete saved Caller ID <strong>{deleteTarget.label}</strong> (
               <span className="font-mono">{deleteTarget.formatted}</span>)?
             </p>
           </div>
           <div className="flex gap-2 shrink-0">
-            <button
-              type="button"
+            <Button
+              variant="secondary"
+              size="xs"
               disabled={deleting}
               onClick={() => setDeleteTarget(null)}
-              className="min-h-9 rounded-lg border border-[var(--mw-border-strong)] bg-slate-900 px-3 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-800"
             >
               Cancel
-            </button>
-            <button
-              type="button"
+            </Button>
+            <Button
+              variant="danger"
+              size="xs"
               disabled={deleting}
               onClick={() => void handleDeleteConfirm()}
-              className="min-h-9 rounded-lg bg-rose-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-rose-500"
             >
               {deleting ? "Deleting..." : "Confirm Delete"}
-            </button>
+            </Button>
           </div>
         </div>
       )}
@@ -787,30 +788,30 @@ export function CallerIdManager({
         <div
           role="alertdialog"
           aria-label="Confirm set default Caller ID"
-          className="rounded-xl border border-sky-500/40 bg-sky-950/30 p-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
+          className="rounded-xl border border-[#A78BFA]/40 bg-[#8B5CF6]/14 p-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
         >
-          <p className="text-xs leading-relaxed text-sky-100">
-            Set <strong className="font-mono">{defaultTarget.formatted}</strong>{" "}
+          <p className="text-xs leading-relaxed text-[var(--mw-text)]">
+            Set <strong className="font-mono text-[var(--mw-brand-ink)]">{defaultTarget.formatted}</strong>{" "}
             (&ldquo;{defaultTarget.label}&rdquo;) as your default Caller ID
             {targetSipId ? ` on SIP #${targetSipId}` : ""}?
           </p>
           <div className="flex gap-2 shrink-0">
-            <button
-              type="button"
+            <Button
+              variant="secondary"
+              size="xs"
               disabled={settingDefault}
               onClick={() => setDefaultTarget(null)}
-              className="min-h-9 rounded-lg border border-[var(--mw-border-strong)] bg-slate-900 px-3 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-800"
             >
               Cancel
-            </button>
-            <button
-              type="button"
+            </Button>
+            <Button
+              variant="primary"
+              size="xs"
               disabled={settingDefault}
               onClick={() => void handleSetDefaultConfirm()}
-              className="min-h-9 rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-500"
             >
               {settingDefault ? "Updating..." : "Confirm Default"}
-            </button>
+            </Button>
           </div>
         </div>
       )}
@@ -830,17 +831,17 @@ export function CallerIdManager({
             ]}
           />
 
-          <aside className="mw-glass-panel min-w-0 rounded-2xl border p-4 text-slate-100">
+          <aside className="mw-glass-panel min-w-0 rounded-2xl border p-4 text-[var(--mw-text)]">
             <div className="flex items-start gap-3 min-w-0">
               <DatabaseZap
-                className="mt-0.5 h-5 w-5 shrink-0 text-sky-400"
+                className="mt-0.5 h-5 w-5 shrink-0 text-[var(--mw-brand-ink)]"
                 aria-hidden="true"
               />
               <div className="min-w-0 flex-1">
                 <h2 className="text-sm font-semibold">
                   V1 No-Database Storage (Signed Cookie)
                 </h2>
-                <p className="mt-1 text-xs leading-relaxed text-slate-300 [overflow-wrap:anywhere]">
+                <p className="mt-1 text-xs leading-relaxed text-[var(--mw-text-secondary)] [overflow-wrap:anywhere]">
                   {data?.storageInfo?.persistenceNote ??
                     "Saved Caller IDs are stored in an HMAC-SHA256 signed HTTP-only cookie without a database. Data persists across Vercel cold starts on this browser (up to 25 entries / ~4 KB) and does not sync across separate browsers or devices."}
                 </p>
@@ -870,7 +871,7 @@ export function CallerIdManager({
       <GlassCard elevation="elevated" padding="default" className="space-y-4">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-2 min-w-0">
-            <BadgeCheck className="h-5 w-5 text-sky-400 shrink-0" aria-hidden="true" />
+            <BadgeCheck className="h-5 w-5 text-[var(--mw-brand-ink)] shrink-0" aria-hidden="true" />
             <h2
               id={tableCaptionId}
               className="mw-type-card-title min-w-0"
@@ -883,7 +884,7 @@ export function CallerIdManager({
             <div className="flex flex-wrap items-center gap-2 min-w-0">
               <label
                 htmlFor={targetSipSelectId}
-                className="text-xs font-medium text-slate-300 whitespace-nowrap"
+                className="text-xs font-medium text-[var(--mw-text-secondary)] whitespace-nowrap"
               >
                 Target SIP Account:
               </label>
@@ -906,15 +907,15 @@ export function CallerIdManager({
         {!loading && (
           <div className="mw-glass-well min-w-0 rounded-xl border border-[var(--mw-border-strong)] p-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex flex-wrap items-center gap-2 text-xs min-w-0 flex-1">
-              <span className="font-semibold text-slate-300">
+              <span className="font-semibold text-[var(--mw-text-secondary)]">
                 Active Caller ID{selectedSipObj ? ` (SIP #${selectedSipObj.id})` : ""}:
               </span>
               {activeCallerForSip ? (
                 <>
-                  <span className="font-mono font-semibold text-sky-300">
+                  <span className="font-mono font-semibold text-[var(--mw-brand-ink)]">
                     {activeCallerForSip.formatted}
                   </span>
-                  <span className="text-slate-200 font-medium [overflow-wrap:anywhere]">
+                  <span className="text-[var(--mw-text)] font-medium [overflow-wrap:anywhere]">
                     — {activeCallerForSip.label}
                   </span>
                   <StatusBadge
@@ -923,20 +924,21 @@ export function CallerIdManager({
                   />
                 </>
               ) : (
-                <span className="text-amber-300">
+                <span className="text-[var(--mw-warning-ink)]">
                   No provider-permitted Caller ID assigned to this SIP account
                 </span>
               )}
             </div>
             {activeCallerForSip && (
-              <button
-                type="button"
+              <Button
+                variant="info"
+                size="xs"
                 onClick={() => openEditForm(activeCallerForSip)}
-                className="inline-flex min-h-8 items-center gap-1.5 self-start sm:self-auto rounded-lg border border-[var(--mw-border-strong)] bg-slate-900 px-2.5 py-1 text-xs font-medium text-sky-300 hover:bg-slate-800"
+                className="self-start sm:self-auto"
               >
                 <Pencil className="h-3 w-3" aria-hidden="true" />
                 <span>Edit Caller ID</span>
-              </button>
+              </Button>
             )}
           </div>
         )}
@@ -985,11 +987,11 @@ export function CallerIdManager({
                   return (
                     <tr key={item.id}>
                       <th scope="row" data-label="Display Name" className="font-medium">
-                        <div className="text-slate-100">{item.label}</div>
+                        <div className="text-[var(--mw-text)]">{item.label}</div>
                       </th>
                       <td
                         data-label="Phone Number"
-                        className="font-mono font-semibold text-sky-300"
+                        className="font-mono font-semibold text-[var(--mw-brand-ink)]"
                       >
                         {item.formatted}
                       </td>
@@ -1005,7 +1007,7 @@ export function CallerIdManager({
                         ) : item.isDefault ? (
                           <StatusBadge variant="info" label="Default" />
                         ) : (
-                          <span className="text-xs text-slate-400">—</span>
+                          <span className="text-xs text-[var(--mw-text-muted)]">—</span>
                         )}
                       </td>
                       <td data-label="Actions">
@@ -1014,7 +1016,7 @@ export function CallerIdManager({
                             type="button"
                             onClick={() => openEditForm(item)}
                             title="Edit display name or reassign phone number via SpoofWave"
-                            className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[var(--mw-border-strong)] bg-slate-900 px-2.5 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-800"
+                            className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[var(--mw-border-strong)] bg-[var(--mw-surface-secondary)] px-2.5 py-1.5 text-xs font-medium text-[var(--mw-text)] transition-colors hover:border-[#A78BFA]/45 hover:bg-[#8B5CF6]/12"
                           >
                             <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
                             <span>Edit</span>
@@ -1031,7 +1033,7 @@ export function CallerIdManager({
                                   : "Delete saved Caller ID"
                                 : "Provider-assigned / server env entries stay synced automatically"
                             }
-                            className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-rose-500/35 bg-rose-950/30 px-2.5 py-1.5 text-xs font-medium text-rose-200 hover:bg-rose-900/40 disabled:cursor-not-allowed disabled:opacity-40"
+                            className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[var(--mw-badge-danger-border)] bg-[var(--mw-badge-danger-bg)] px-2.5 py-1.5 text-xs font-medium text-[var(--mw-danger-ink)] transition-colors hover:bg-[#FB7185]/22 disabled:cursor-not-allowed disabled:opacity-40"
                           >
                             <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                             <span>Delete</span>
@@ -1048,7 +1050,7 @@ export function CallerIdManager({
                                   ? "Already active default"
                                   : "Set as default outbound Caller ID"
                             }
-                            className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-sky-500/35 bg-sky-950/35 px-2.5 py-1.5 text-xs font-medium text-sky-200 hover:bg-sky-900/45 disabled:cursor-not-allowed disabled:opacity-40"
+                            className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[var(--mw-badge-info-border)] bg-[var(--mw-badge-info-bg)] px-2.5 py-1.5 text-xs font-medium text-[var(--mw-brand-ink)] transition-colors hover:bg-[var(--mw-control-hover)] disabled:cursor-not-allowed disabled:opacity-40"
                           >
                             <Star className="h-3.5 w-3.5" aria-hidden="true" />
                             <span>
@@ -1068,10 +1070,10 @@ export function CallerIdManager({
 
       {/* Current SIP Account Assignments from SpoofWave (Full Page Mode) */}
       {mode === "page" && (
-        <section className="mw-card rounded-2xl border border-[var(--mw-border)] bg-[var(--mw-surface)] p-5 space-y-4">
+        <GlassCard elevation="elevated" padding="default" className="space-y-4">
           <h2
             id={accountsCaptionId}
-            className="text-base font-semibold text-slate-100"
+            className="mw-type-card-title"
           >
             Current Caller IDs per Owned SIP Account
           </h2>
@@ -1098,7 +1100,7 @@ export function CallerIdManager({
                   <tr>
                     <td
                       colSpan={4}
-                      className="py-6 text-center text-sm text-slate-300"
+                      className="py-6 text-center text-sm text-[var(--mw-text-secondary)]"
                     >
                       No SIP accounts loaded.
                     </td>
@@ -1111,20 +1113,20 @@ export function CallerIdManager({
                       </th>
                       <td
                         data-label="Mode"
-                        className="font-mono text-xs uppercase text-sky-300"
+                        className="font-mono text-xs uppercase text-[var(--mw-brand-ink)]"
                       >
                         {acc.mode}
                       </td>
                       <td data-label="Provider Caller ID" className="font-mono">
                         {acc.callerId ? (
-                          <span className="text-sky-300">+{acc.callerId}</span>
+                          <span className="text-[var(--mw-success-ink)]">+{acc.callerId}</span>
                         ) : (
-                          <span className="text-slate-400">Not set</span>
+                          <span className="text-[var(--mw-text-muted)]">Not set</span>
                         )}
                       </td>
                       <td data-label="Account Status">
                         <StatusBadge
-                          variant={acc.status === 1 ? "success" : "neutral"}
+                          variant={acc.status === 1 ? "success" : "danger"}
                           label={acc.statusLabel}
                         />
                       </td>
@@ -1134,7 +1136,7 @@ export function CallerIdManager({
               </tbody>
             </table>
           </div>
-        </section>
+        </GlassCard>
       )}
 
       {/* Native Modal Dialogs for Full-Page Mode */}
